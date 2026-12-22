@@ -37,21 +37,32 @@ shell32.Shell_NotifyIconW.argtypes = [W.DWORD, ctypes.POINTER(ICONDATA)]
 class Tray:
     """`shown` is False when Windows did not take the icon; the program must then keep its window."""
 
-    def __init__(self, icon, tip):
+    def __init__(self, icon, title, tip):
         self.events = []
         self.proc = PROC(self.handle)       # keep a reference, Windows only holds the address
         self.restarted = user32.RegisterWindowMessageW('TaskbarCreated')    # Explorer started again and forgot the icons
         me = kernel32.GetModuleHandleW(None)
         user32.RegisterClassW(ctypes.byref(WNDCLASS(proc=self.proc, instance=me, name=CLASS)))
         self.hwnd = user32.CreateWindowExW(0, CLASS, CLASS, 0, 0, 0, 0, 0, None, None, me, None)
-        size = user32.GetSystemMetrics(49)      # SM_CXSMICON
-        self.icon = user32.LoadImageW(None, str(icon), 1, size, size, 0x10)     # IMAGE_ICON, LR_LOADFROMFILE
-        self.tip = tip
+        self.icons, self.title = {}, title
+        self.icon, self.tip = self.load(icon), tip
         self.shown = self.send(ADD)
+
+    def load(self, icon):
+        if icon not in self.icons:
+            size = user32.GetSystemMetrics(49)      # SM_CXSMICON
+            self.icons[icon] = user32.LoadImageW(None, str(icon), 1, size, size, 0x10)      # IMAGE_ICON, LR_LOADFROMFILE
+        return self.icons[icon]
+
+    def change(self, icon, tip):
+        new = self.load(icon), tip
+        if new != (self.icon, self.tip):
+            self.icon, self.tip = new
+            self.send(MODIFY)
 
     def send(self, what, info=''):
         d = ICONDATA(size=ctypes.sizeof(ICONDATA), hwnd=self.hwnd, id=1, flags=1 | 2 | 4 | (16 if info else 0), message=CLICK,
-                     icon=self.icon, tip=self.tip, info=info, title=self.tip if info else '')
+                     icon=self.icon, tip=self.tip, info=info, title=self.title if info else '')
         return bool(shell32.Shell_NotifyIconW(what, ctypes.byref(d)))
 
     def handle(self, hwnd, msg, w, l):

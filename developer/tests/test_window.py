@@ -29,7 +29,7 @@ def until(what, test, limit=90):
 
 
 assert a.tray.shown, 'no tray icon'
-until('starts in the background', lambda: root.state() == 'withdrawn', 5)     # prices were downloaded by the test before
+until('starts in the background', lambda: root.state() == 'withdrawn', 5)     
 until('prices ready', lambda: a.overlay.reader)
 assert tray.wake()
 until('click on the icon opens the window', lambda: root.state() == 'normal', 5)
@@ -70,6 +70,12 @@ def photo(name, *tops):
 
 
 photo('demo.png', a.overlay.wroot)
+before = a.tray.icon
+a.toggle()
+until('F1 off: red dot, no labels', lambda: a.tray.icon != before and 'ปิดอยู่' in a.tray.tip and not c.find_all(), 5)
+photo('demo-off.png', a.overlay.tip)
+a.toggle()
+until('F1 on: green dot, labels', lambda: a.tray.icon == before and c.find_all(), 20)
 a.toggle_words()
 until('the switch turns them off', lambda: not c.find_all(), 5)
 a.toggle_words()
@@ -81,6 +87,7 @@ until('they go away with the game', lambda: not c.find_all(), 5)
 text = 'Item Class: Stackable Currency\r\nRarity: Currency\r\nDivine Orb\r\n--------\r\nStack Size: 3/20\r\n'
 root.clipboard_clear()
 root.clipboard_append(text)
+until('dot gone', lambda: not a.overlay.tip_end, 5)
 until('copy outside the game is ignored', lambda t=time.monotonic(): time.monotonic() - t > 1, 5)
 assert not a.overlay.tip_end
 overlay.game_rect = lambda: (0, 0, 1000, 700)

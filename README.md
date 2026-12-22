@@ -17,11 +17,11 @@
 
 ## วิธีใช้
 
-1. เปิด `PriceOverlay.exe` ครั้งแรกจะโหลดรูปไอเทมราว 1,100 รูป รอจนขึ้นว่า "พร้อม"
+1. เปิด `PriceOverlay.exe` ครั้งแรกจะโหลดรูปไอเทมราว 1,100 รูป รอราว 1 นาที โปรแกรมจะอยู่ที่ไอคอนมุมขวาล่างของจอ
 2. ตั้งค่าจอในเกมเป็น **วินโดว์แบบเต็มจอ** (Windowed Fullscreen) แทน Fullscreen ไม่อย่างนั้นป้ายราคาอาจไม่ขึ้น
 3. เปิดหน้าต่าง Favours หรือหน้าที่มีชื่อไอเทม ป้ายราคาจะขึ้นเองใน 1-3 วินาที
 
-กด `F6` เพื่อเปิด/ปิดป้าย โปรแกรมทำงานเบื้องหลังเป็นไอคอนเล็กที่มุมขวาล่างของจอ (อาจอยู่หลังลูกศร ^) คลิกเพื่อเปิดหน้าต่าง คลิกขวาแล้วเลือก "ออกจากโปรแกรม" เพื่อเลิกใช้
+กด `F1` เพื่อเปิด/ปิดป้าย โปรแกรมทำงานเบื้องหลังเป็นไอคอนเล็กที่มุมขวาล่างของจอ (อาจอยู่หลังลูกศร ^) จุดเขียว = เปิดใช้งาน จุดแดง = ปิดอยู่ คลิกเพื่อเปิดหน้าต่าง คลิกขวาแล้วเลือก "ออกจากโปรแกรม" เพื่อเลิกใช้
 
 ถ้าเกมกระตุก ให้ปิด "อ่านชื่อไอเทมบนจอ" ในหน้าต่างโปรแกรม
 
@@ -61,7 +61,7 @@ Windows อาจขึ้น "Windows protected your PC" เพราะไฟ�
 
 **[Download PriceOverlay.exe](https://github.com/chanagundpt/poe2-price-overlay/releases/latest/download/PriceOverlay.exe)**: one file, no installation.
 
-Shows market prices over items in the game. It recognises icons in the Ritual Favours window, reads item names written on the screen (English game), and prices an item you copy with Ctrl+C. It runs behind a small icon next to the clock. **No login, no account data. It is only an overlay**: it looks at the pixels of the game window, and at item text you copy, and draws labels on top. It does not read game memory, change game files, or send clicks or keys. It only downloads from `api.poe2scout.com` (prices), `web.poecdn.com` (item icons) and GitHub (new versions, installed only when you click the button). Run the game in Windowed Fullscreen, not Fullscreen; `F6` turns the labels on and off.
+Shows market prices over items in the game. It recognises icons in the Ritual Favours window, reads item names written on the screen (English game), and prices an item you copy with Ctrl+C. It runs behind a small icon next to the clock. **No login, no account data. It is only an overlay**: it looks at the pixels of the game window, and at item text you copy, and draws labels on top. It does not read game memory, change game files, or send clicks or keys. It only downloads from `api.poe2scout.com` (prices), `web.poecdn.com` (item icons) and GitHub (new versions, installed only when you click the button). Run the game in Windowed Fullscreen, not Fullscreen; `F1` turns the labels on and off.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way. Item icons and game art belong to Grinding Gear Games.
 

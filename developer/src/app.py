@@ -18,7 +18,7 @@ import tray
 import update
 
 NAME = 'Price Overlay'
-ICON = pathlib.Path(__file__).parent / 'icon.ico'
+ICON, ON, OFF = (pathlib.Path(__file__).parent / f for f in ('icon.ico', 'on.ico', 'off.ico'))      # ON and OFF have a green or red dot
 REFRESH = 30 * 60       # s between price downloads
 RETRY = 60              # s before the next try after a failed one, and the shortest time between two clicks
 BG, CARD, TEXT, DIM = '#15161b', '#20222a', '#f0ece2', '#9a9da8'
@@ -29,7 +29,7 @@ SAFE = ('✓ ไม่มีการล็อกอิน ไม่ขอรห
         '✓ ไม่อ่านหน่วยความจำเกม ไม่แก้ไฟล์เกม\n'
         '✓ ไม่กดปุ่มหรือคลิกแทนผู้เล่น')
 SETUP = 'ตั้งค่าจอในเกมเป็น "วินโดว์แบบเต็มจอ" (Windowed Fullscreen) ไม่ใช่ Fullscreen'
-STATUS = {'off': ('ปิดอยู่', 'กดปุ่มด้านล่างหรือ F6 เพื่อเปิด', DIM),
+STATUS = {'off': ('ปิดอยู่', 'กดปุ่มด้านล่างหรือ F1 เพื่อเปิด', DIM),
           'nogame': ('พร้อม รอเปิดเกม', 'เปิด Path of Exile 2 แบบวินโดว์แบบเต็มจอ', GOLD),
           'back': ('พร้อม เจอเกมแล้ว', 'กลับไปที่เกม', GREEN),
           'wait': ('พร้อม', 'เปิดหน้าต่าง Favours หรือหน้าที่มีชื่อไอเทมในเกม', GREEN),
@@ -57,17 +57,16 @@ class App:
         self.build()
         self.overlay = overlay.Overlay(root)
         self.overlay.words = prices.settings().get('words') is not False
-        self.tray = tray.Tray(ICON, NAME)
+        self.tray = tray.Tray(ON, NAME, NAME)
         self.told = False
         self.menu = tk.Menu(root, tearoff=False)
         self.menu.add_command(label='เปิดหน้าต่าง', command=self.open)
-        self.menu.add_command(label='เปิด/ปิดป้ายราคา (F6)', command=self.toggle)
+        self.menu.add_command(label='เปิด/ปิดป้ายราคา (F1)', command=self.toggle)
         self.menu.add_separator()
         self.menu.add_command(label='ออกจากโปรแกรม', command=self.quit)
         root.protocol('WM_DELETE_WINDOW', self.hide)
         root.bind('<Unmap>', lambda e: e.widget is root and root.state() == 'iconic' and self.hide())
-        if any(prices.DIR.glob('prices-*.json')):       # the first time the window stays, to show the download
-            self.hide()
+        self.hide()
         threading.Thread(target=update.clean, daemon=True).start()
         self.poll()
 
@@ -78,7 +77,8 @@ class App:
         self.root.withdraw()
         if not self.told:
             self.told = True
-            self.tray.say('ทำงานอยู่เบื้องหลัง คลิกไอคอนนี้เพื่อเปิดหน้าต่าง คลิกขวาเพื่อออก')
+            first = '' if any(prices.DIR.glob('prices-*.json')) else 'ครั้งแรกกำลังโหลดราคาและรูป รอสักครู่ · '
+            self.tray.say(first + 'ทำงานอยู่ที่ไอคอนนี้ · F1 เปิด/ปิด · คลิกเพื่อเปิดหน้าต่าง คลิกขวาเพื่อออก')
 
     def open(self):
         self.root.deiconify()
@@ -106,6 +106,8 @@ class App:
 
         card = tk.Frame(r, bg=CARD, padx=16, pady=12)
         card.pack(fill='x')
+        self.dot = tk.Label(card, text='●', bg=CARD, font=('Segoe UI', 15))
+        self.dot.pack(side='right', anchor='n')
         self.head = self.text(card, 15, TEXT, True)
         self.sub = self.text(card, 10, DIM)
         self.switch = tk.Button(r, command=self.toggle, font=('Segoe UI', 12, 'bold'), relief='flat', bd=0, pady=9, cursor='hand2')
@@ -254,9 +256,11 @@ class App:
         else:
             head, sub, colour = 'โหลดราคาไม่ได้', 'เช็กอินเทอร์เน็ต โปรแกรมจะลองใหม่เองใน 1 นาที', RED
         put(self.head, text=head, fg=colour)
+        put(self.dot, fg=GREEN if o.on else RED)
+        self.tray.change(ON if o.on else OFF, f'{NAME} · ' + ('เปิดใช้งาน' if o.on else 'ปิดอยู่') + ' (F1)')
         put(self.sub, text=sub.format(o.count))
-        put(self.switch, text='เปิดอยู่ · กดเพื่อปิด (F6)' if o.on else 'ปิดอยู่ · กดเพื่อเปิด (F6)',
-            bg=GREEN if o.on else DIM, activebackground=GREEN if o.on else DIM, fg=BG)
+        put(self.switch, text='เปิดอยู่ · กดเพื่อปิด (F1)' if o.on else 'ปิดอยู่ · กดเพื่อเปิด (F1)',
+            bg=GREEN if o.on else RED, activebackground=GREEN if o.on else RED, fg=BG)
         put(self.words, text='อ่านชื่อไอเทมบนจอ: ' + ('เปิดอยู่' if o.words else 'ปิดอยู่'), fg=GREEN if o.words else DIM, activeforeground=GREEN if o.words else DIM)
         if rd:
             at = time.strftime('%d/%m %H:%M', time.localtime(prices.price_file(self.league).stat().st_mtime))

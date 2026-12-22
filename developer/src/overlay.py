@@ -23,7 +23,7 @@ import match as M
 import ocr
 
 TITLE = 'Path of Exile 2'
-HOTKEY, HOTKEY_NAME = 0x75, 'F6'    # virtual key code
+HOTKEY, HOTKEY_NAME = 0x70, 'F1'    # virtual key code
 TICK = 400                          # ms between looks at the screen
 SCAN = 1.0                          # s between two readings of all text on the screen, longer on a slow PC
 TIP = 6                             # s that the price of a copied item stays
@@ -201,6 +201,9 @@ class Overlay:
     def toggle(self):
         self.on = not self.on
         self.next = 0
+        rect = game_rect()
+        if rect:
+            self.flash(rect)
 
     def loop(self):
         down = bool(user32.GetAsyncKeyState(HOTKEY) & 0x8000)
@@ -221,7 +224,7 @@ class Overlay:
 
     def look_clipboard(self):
         """Price of an item copied with Ctrl+C. The clipboard is read only when it changed while the game was in front."""
-        if self.tip_end and (time.monotonic() > self.tip_end or not self.on):
+        if self.tip_end and time.monotonic() > self.tip_end:
             self.tip_end = 0
             self.paper.delete('all')
             self.tip.geometry('1x1+0+0')
@@ -286,6 +289,20 @@ class Overlay:
         a, b, d, e = c.bbox('all')      # only as big as needed
         c.move('all', -a, -b)
         self.wroot.geometry(f'{d - a}x{e - b}+{rect[0] + a}+{rect[1] + b}')
+
+    def flash(self, rect):
+        """A green or red dot at the top of the game for a moment: the game covers the icon next to the clock."""
+        text, colour = ('เปิดราคา', '#3dff7c') if self.on else ('ปิดราคา', '#ff4a3d')
+        size = max(14, round(rect[3] / 1080 * 17))
+        self.paper.delete('all')
+        t = self.paper.create_text(size * 2, 6, text=text, fill='#f0ece2', anchor='nw', font=('Segoe UI', -size, 'bold'))
+        _, y1, x2, y2 = self.paper.bbox(t)
+        w, h, r = x2 + 12, y2 + 6, size * .4
+        self.paper.tag_lower(self.paper.create_rectangle(0, 0, w - 1, h - 1, fill='#101014', outline='#8a6a2f'), t)
+        self.paper.create_oval(size - r, h / 2 - r, size + r, h / 2 + r, fill=colour, outline='')
+        self.tip.geometry(f'{w}x{h}+{rect[0] + (rect[2] - w) // 2}+{rect[1] + round(rect[3] * .04)}')
+        self.tip.lift()
+        self.tip_end = time.monotonic() + 1.5
 
     def show_tip(self, rect, title, name, count):
         rd = self.reader
