@@ -56,11 +56,6 @@ class App:
         self.find = self.panel.find
         self.tray = tray.Tray(ON, NAME, NAME)
         self.told = False
-        self.menu = tk.Menu(root, tearoff=False)
-        self.menu.add_command(label='เปิดหน้าต่าง', command=self.open)
-        self.menu.add_command(label='เปิด/ปิดการใช้งาน', command=self.toggle)
-        self.menu.add_separator()
-        self.menu.add_command(label='ออกจากโปรแกรม', command=self.quit)
         root.protocol('WM_DELETE_WINDOW', self.hide)
         root.bind('<Unmap>', lambda e: e.widget is root and root.state() == 'iconic' and self.hide())
         self.hide()
@@ -177,7 +172,9 @@ class App:
             if self.tray.events.pop(0) == tray.LEFT:
                 self.open()
             else:
-                self.menu.tk_popup(*self.root.winfo_pointerxy())
+                picked = self.tray.menu(('เปิดหน้าต่าง', 'ปิดการใช้งาน' if self.overlay.on else 'เปิดการใช้งาน', '', 'ออกจากโปรแกรม'))
+                if picked is not None:
+                    (self.open, self.toggle, None, self.quit)[picked]()
             if self.closed:
                 return
         self.show()

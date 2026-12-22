@@ -30,6 +30,10 @@ user32.LoadImageW.argtypes = [W.HINSTANCE, W.LPCWSTR, W.UINT, ctypes.c_int, ctyp
 user32.FindWindowW.restype, user32.FindWindowW.argtypes = W.HWND, [W.LPCWSTR, W.LPCWSTR]
 user32.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
 user32.DestroyWindow.argtypes = [W.HWND]
+user32.SetForegroundWindow.argtypes = [W.HWND]
+user32.CreatePopupMenu.restype, user32.DestroyMenu.argtypes = W.HMENU, [W.HMENU]
+user32.AppendMenuW.argtypes = [W.HMENU, W.UINT, ctypes.c_size_t, W.LPCWSTR]
+user32.TrackPopupMenu.argtypes = [W.HMENU, W.UINT, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.HWND, W.LPVOID]
 kernel32.GetModuleHandleW.restype, kernel32.GetModuleHandleW.argtypes = W.HMODULE, [W.LPCWSTR]
 shell32.Shell_NotifyIconW.argtypes = [W.DWORD, ctypes.POINTER(ICONDATA)]
 
@@ -71,6 +75,18 @@ class Tray:
         elif msg == self.restarted:
             self.shown = self.send(ADD)
         return user32.DefWindowProcW(hwnd, msg, w, l)
+
+    def menu(self, names):
+        """Show a menu at the mouse and wait. Returns the number of the chosen line, or None. An empty name draws a line."""
+        m, at = user32.CreatePopupMenu(), W.POINT()
+        for i, name in enumerate(names):
+            user32.AppendMenuW(m, 0 if name else 0x800, i + 1, name)
+        user32.GetCursorPos(ctypes.byref(at))
+        user32.SetForegroundWindow(self.hwnd)       # else a click elsewhere does not close the menu
+        picked = user32.TrackPopupMenu(m, 0x100 | 0x80 | 0x20 | 0x2, at.x, at.y, 0, self.hwnd, None)     # RETURNCMD, NONOTIFY, BOTTOMALIGN, RIGHTBUTTON
+        user32.PostMessageW(self.hwnd, 0, 0, 0)
+        user32.DestroyMenu(m)
+        return picked - 1 if picked else None
 
     def say(self, text):
         self.send(MODIFY, text)

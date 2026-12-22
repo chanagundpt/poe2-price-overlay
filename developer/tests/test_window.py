@@ -1,6 +1,7 @@
 """Windows only: python tests/test_window.py. The real window, tray icon, clipboard and price tip, without the game."""
 import pathlib
 import sys
+import threading
 import time
 import tkinter as tk
 from tkinter import font as tkfont
@@ -87,6 +88,43 @@ until('first tab', lambda: a.panel.tab == 0 and not a.panel.moves, 8)
 print('drawing one frame: average %.1f ms, longest %.1f ms' % (sum(work) / len(work) * 1000, max(work) * 1000))
 assert sum(work) / len(work) < .016, 'motion is not smooth'
 a.panel.tick = tick
+
+
+def pick(show, dx, dy):
+    """Open a menu and click in it. A menu holds up this thread until it closes, so another one moves the mouse."""
+    def hand():
+        time.sleep(1)
+        at = overlay.wintypes.POINT()
+        overlay.user32.GetCursorPos(app.ctypes.byref(at))
+        overlay.user32.SetCursorPos(at.x + dx, at.y + dy)
+        time.sleep(.5)
+        ImageGrab.grab().save(HERE.parent / f'menu-{len(done)}.png')
+        overlay.user32.mouse_event(2, 0, 0, 0, 0)
+        overlay.user32.mouse_event(4, 0, 0, 0, 0)
+        time.sleep(1)
+        overlay.user32.keybd_event(0x1B, 0, 0, 0)       # Esc, so a menu that ignores the mouse fails the test and does not hang it
+        overlay.user32.keybd_event(0x1B, 0, 2, 0)
+        done.append(1)
+    n = len(done)
+    threading.Thread(target=hand, daemon=True).start()
+    show()
+    until('menu', lambda: len(done) > n, 10)
+
+
+done, asked = [], []
+a.panel.on_league = asked.append
+x, y, w, h = panel.LEAGUE
+click(panel.LEAGUE)
+overlay.user32.SetCursorPos(root.winfo_rootx() + a.panel.px(x + 40), root.winfo_rooty() + a.panel.px(y + h // 2))
+pick(lambda: None, 0, a.panel.px(h // 2 + 16))
+assert asked == list(a.names)[:1], ('league menu', asked)
+overlay.user32.SetCursorPos(700, 500)
+pick(lambda: a.tray.events.append(tray.RIGHT), 40, -39)
+until('tray menu turns it off', lambda: not a.overlay.on, 5)
+overlay.user32.SetCursorPos(700, 500)
+pick(lambda: a.tray.events.append(tray.RIGHT), 40, -39)
+until('tray menu turns it on', lambda: a.overlay.on, 5)
+until('still', lambda: not a.panel.moves, 8)
 frames, begin = [], time.monotonic()      # a film of the motion, saved as a moving PNG
 plan = [(0, a.hide), (.1, a.open), (3, lambda: a.panel.go(1)), (5, a.toggle), (7, a.toggle), (9, lambda: a.panel.go(0)), (11, None)]
 while plan:
