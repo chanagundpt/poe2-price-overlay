@@ -17,7 +17,9 @@ import numpy as np
 
 HERE = pathlib.Path(__file__).parent
 sys.path.insert(0, str(HERE.parent / 'src'))
+import lookup
 import match as M
+import ocr
 import overlay
 import prices
 import update
@@ -141,6 +143,44 @@ def check_download():
     print('download rules ok')
 
 
+def check_lookup():
+    """Names typed in the search box and text copied from the game."""
+    t = {n: {'chaos': c} for n, c in (('Chaos Orb', 1), ('Divine Orb', 27), ('Perfect Chaos Orb', 9), ('Leer Cast Festering Mask', 3),
+                                      ('Uncut Skill Gem (Level 19)', 5))}
+    assert lookup.search(t, 'chaos') == ['Chaos Orb', 'Perfect Chaos Orb'] and lookup.search(t, 'orb DIV') == ['Divine Orb']
+    assert lookup.search(t, 'c') == [] and lookup.search(t, 'zzz') == []
+
+    def item(rarity, *names, rest=''):
+        return '\r\n'.join(['Item Class: X', 'Rarity: ' + rarity, *names, lookup.LINE, rest])
+    assert lookup.read_item(t, item('Currency', 'Divine Orb', rest='Stack Size: 1,234/20')) == ('Divine Orb', 'Divine Orb', 1234)
+    assert lookup.read_item(t, item('Unique', 'Leer Cast', 'Superior Festering Mask'))[1] == 'Leer Cast Festering Mask'
+    assert lookup.read_item(t, item('Currency', 'Uncut Skill Gem', rest='Level: 19'))[1] == 'Uncut Skill Gem (Level 19)'
+    assert lookup.read_item(t, item('Rare', 'Doom Shell', 'Iron Hat'))[1] is None
+    for other in ('', 'Divine Orb', 'my password', 'a\n--------\nb', 'Hello\nDivine Orb\n--------\n'):
+        assert lookup.read_item(t, other) is None, other
+    print('lookup ok')
+
+
+def check_words():
+    """Item names written on the screen, from a real picture of the Runeshape window."""
+    table = {n: {'chaos': c} for c, n in enumerate(("Artificer's Orb", 'Runic Alloy', 'Orb of Alchemy', 'Chilling Flux', 'Blazing Flux', 'Crackling Flux',
+             'Omen of Amelioration', 'Uncut Skill Gem (Level 18)', 'Uncut Skill Gem (Level 19)', 'Leer Cast Festering Mask'))}
+    names, reader = lookup.Names(table), ocr.Ocr()
+    img = cv2.imread(f'{HERE}/samples/runeshape.png')
+    want = {("Artificer's Orb", 3), ('Runic Alloy', 2), ('Orb of Alchemy', 1), ('Chilling Flux', 1), ('Crackling Flux', 1)}
+    for k in (1, 4 / 3):        # 1080 and 1440 high screens; the mouse hides part of Blazing Flux
+        got = {h[1:] for h in names.lines(reader.read(cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC)))}
+        assert want <= got <= want | {('Blazing Flux', 1)}, got
+    assert [h[1] for h in names.lines(reader.read(cv2.imread(f'{HERE}/samples/real2.png')))] == ['Omen of Amelioration']
+    assert names.line('Ix ChillingFlux') == ('Chilling Flux', 1) and names.line('12x Chiling Flux') == ('Chilling Flux', 12)
+    assert names.line('Uncut Skill Gem (Level 17)') is None and names.line('Sovereign Flux') is None and names.line('Stash') is None
+    unique = [((10, 10, 90, 30), 'LEER CAST'), ((5, 32, 99, 52), 'FESTERING MASK')]
+    assert names.lines(unique) == [((10, 10, 90, 30), 'Leer Cast Festering Mask', 1)] and names.lines(unique[:1]) == []
+    crop = cv2.imread(f'{HERE}/samples/runeshape.png', 0)[262:296, 340:480]
+    assert overlay.same(cv2.convertScaleAbs(crop, alpha=.8, beta=40), crop) and not overlay.same(np.roll(crop, 12, 0), crop)
+    print('names on the screen ok')
+
+
 def check_update():
     """Only a higher version with the right checksum from our own releases gets installed."""
     real, exe = prices.get, b'new program'
@@ -176,6 +216,8 @@ def check_update():
 if __name__ == '__main__':
     check_download()
     check_update()
+    check_lookup()
+    check_words()
     with ProcessPoolExecutor(max(2, os.cpu_count() * 5 // 8)) as ex:
         real = ex.submit(check_real)
         parts = {cell: [ex.submit(icons, cell, i) for i in range(SHARDS)] for cell in (52.6, 70.1)}

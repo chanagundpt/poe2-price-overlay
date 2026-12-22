@@ -1,8 +1,13 @@
 # Price Overlay (Path of Exile 2)
 
-วางป้ายราคาตลาดทับไอเทมในเกม · ไม่มีการล็อกอิน เป็นแค่ overlay
+วางป้ายราคาตลาดบนไอเทมในเกม · ไม่มีการล็อกอิน เป็นแค่ overlay
 
-ตอนนี้รองรับ: หน้าต่าง Favours ของ **Ritual**
+โปรแกรมหาราคาได้ 4 แบบ:
+
+- **หน้าต่าง Favours ของ Ritual**: จำรูปไอเทมแล้ววางป้ายบนรูป
+- **ชื่อไอเทมบนจอ**: อ่านตัวหนังสือเอง เช่น `3x Artificer's Orb` ในหน้า Runeshape Combinations แล้ววางราคารวมไว้ข้างชื่อ (เกมต้องเป็นภาษาอังกฤษ)
+- **Ctrl+C**: ชี้ไอเทมในเกมแล้วกด Ctrl+C ราคาจะขึ้นข้างเมาส์
+- **ช่องค้นหา** ในหน้าต่างโปรแกรม: พิมพ์ชื่อภาษาอังกฤษบางส่วน
 
 ## [⬇ ดาวน์โหลด PriceOverlay.exe](https://github.com/chanagundpt/poe2-price-overlay/releases/latest/download/PriceOverlay.exe)
 
@@ -14,9 +19,11 @@
 
 1. เปิด `PriceOverlay.exe` ครั้งแรกจะโหลดรูปไอเทมราว 1,100 รูป รอจนขึ้นว่า "พร้อม"
 2. ตั้งค่าจอในเกมเป็น **วินโดว์แบบเต็มจอ** (Windowed Fullscreen) แทน Fullscreen ไม่อย่างนั้นป้ายราคาอาจไม่ขึ้น
-3. เปิดหน้าต่าง Favours ในเกม ป้ายราคาจะขึ้นเอง
+3. เปิดหน้าต่าง Favours หรือหน้าที่มีชื่อไอเทม ป้ายราคาจะขึ้นเองใน 1-3 วินาที
 
-กด `F6` เพื่อเปิด/ปิดป้าย ปิดหน้าต่างโปรแกรมคือเลิกใช้
+กด `F6` เพื่อเปิด/ปิดป้าย โปรแกรมทำงานเบื้องหลังเป็นไอคอนเล็กที่มุมขวาล่างของจอ (อาจอยู่หลังลูกศร ^) คลิกเพื่อเปิดหน้าต่าง คลิกขวาแล้วเลือก "ออกจากโปรแกรม" เพื่อเลิกใช้
+
+ถ้าเกมกระตุก ให้ปิด "อ่านชื่อไอเทมบนจอ" ในหน้าต่างโปรแกรม
 
 มีเวอร์ชันใหม่: ปุ่มล่างสุดจะเป็นสีทอง กดแล้วโปรแกรมดาวน์โหลดและเปิดใหม่เอง
 
@@ -25,9 +32,10 @@ Windows อาจขึ้น "Windows protected your PC" เพราะไฟ�
 ## ความปลอดภัย
 
 - **ไม่มีการล็อกอิน** ไม่ขอรหัสผ่าน ไม่ขอข้อมูลบัญชีเกมหรือ Steam
-- **เป็นแค่ overlay** ดูภาพหน้าจอบริเวณหน้าต่าง Favours แล้ววางป้ายราคาทับ ภาพไม่ถูกบันทึกหรือส่งออกไปไหน
+- **เป็นแค่ overlay** ดูภาพหน้าต่างเกมตอนที่เกมอยู่หน้าสุด แล้ววางป้ายราคาทับ อ่านตัวหนังสือในเครื่องนี้เอง ภาพไม่ถูกบันทึกหรือส่งออกไปไหน
 - ไม่อ่านหน่วยความจำเกม ไม่แก้ไฟล์เกม ไม่แทรกโค้ดเข้าเกม
 - ไม่กดปุ่มหรือคลิกแทนผู้เล่น
+- อ่านข้อความที่คัดลอก (clipboard) เฉพาะเมื่อมีการคัดลอกตอนเกมอยู่หน้าสุด และใช้เฉพาะข้อความที่เป็นไอเทม
 - ไม่ต้องใช้สิทธิ์ Administrator
 - ต่ออินเทอร์เน็ตแค่ 3 ที่ ผ่าน HTTPS เพื่อดาวน์โหลดอย่างเดียว: `api.poe2scout.com` (ราคา), `web.poecdn.com` (รูปไอเทม) และ GitHub (เช็กเวอร์ชันใหม่)
 - ไม่อัปเดตตัวเองโดยไม่ถาม: ต้องกดปุ่มก่อน และตรวจ SHA256 ของไฟล์ก่อนติดตั้ง
@@ -53,7 +61,7 @@ Windows อาจขึ้น "Windows protected your PC" เพราะไฟ�
 
 **[Download PriceOverlay.exe](https://github.com/chanagundpt/poe2-price-overlay/releases/latest/download/PriceOverlay.exe)**: one file, no installation.
 
-Shows market prices over items in the game. Supported now: the Ritual Favours window. **No login, no account data. It is only an overlay**: it looks at screen pixels and draws labels on top. It does not read game memory, change game files, or send clicks or keys. It only downloads from `api.poe2scout.com` (prices), `web.poecdn.com` (item icons) and GitHub (new versions, installed only when you click the button). Run the game in Windowed Fullscreen, not Fullscreen; `F6` turns the labels on and off.
+Shows market prices over items in the game. It recognises icons in the Ritual Favours window, reads item names written on the screen (English game), and prices an item you copy with Ctrl+C. It runs behind a small icon next to the clock. **No login, no account data. It is only an overlay**: it looks at the pixels of the game window, and at item text you copy, and draws labels on top. It does not read game memory, change game files, or send clicks or keys. It only downloads from `api.poe2scout.com` (prices), `web.poecdn.com` (item icons) and GitHub (new versions, installed only when you click the button). Run the game in Windowed Fullscreen, not Fullscreen; `F6` turns the labels on and off.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way. Item icons and game art belong to Grinding Gear Games.
 
@@ -63,4 +71,4 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 
 ## License
 
-[MIT](LICENSE) ครอบคลุมเฉพาะโค้ด / covers the code only. ภาพจากเกม (`developer/src/anchor.png`, `developer/tests/samples/`) เป็นของ Grinding Gear Games / game images belong to Grinding Gear Games.
+[MIT](LICENSE) ครอบคลุมเฉพาะโค้ด / covers the code only. โมเดลอ่านตัวหนังสือ / text reading models: [Apache 2.0](developer/src/models/README.md). ฟอนต์ / font Alegreya: [OFL 1.1](developer/src/font/LICENSE). ภาพจากเกม (`developer/src/anchor.png`, `developer/tests/samples/`) เป็นของ Grinding Gear Games / game images belong to Grinding Gear Games.

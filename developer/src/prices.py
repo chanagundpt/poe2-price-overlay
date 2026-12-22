@@ -64,6 +64,20 @@ def leagues():
     return {n: s for n, s, now in sorted(found, key=lambda i: (not i[2], i[1].endswith('hc')))}
 
 
+def settings(**new):
+    """The user's choices {league, words}; `new` ones are saved."""
+    f = DIR / 'settings.json'
+    try:
+        old = json.loads(f.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        old = {}
+    old = {**(old if isinstance(old, dict) else {}), **new}
+    if new:
+        DIR.mkdir(parents=True, exist_ok=True)
+        save(f, json.dumps(old).encode())
+    return old
+
+
 def price_file(league):
     return DIR / f'prices-{league}.json'
 
@@ -80,7 +94,7 @@ def parse(pairs):
     chaos = out['Chaos Orb']['chaos']
     for v in out.values():
         v['chaos'] /= chaos
-    return {k: v for k, v in out.items() if not k.startswith(SKIP)}
+    return out
 
 
 def cells(url):
@@ -119,6 +133,11 @@ def fetch_icon(url):
             save(f, data)
 
 
+def table(league):
+    """{name: {chaos, ...}} of every item with a price, also those the icon cannot tell apart."""
+    return json.loads(price_file(league).read_text(encoding='utf-8'))
+
+
 def load(offline=False, league=LEAGUE, progress=lambda done, total: None):
     """{name: {chaos, url, icon, ...}}. When the download fails this is the last copy: price_file() then keeps its old time."""
     (DIR / 'icons').mkdir(parents=True, exist_ok=True)
@@ -136,7 +155,7 @@ def load(offline=False, league=LEAGUE, progress=lambda done, total: None):
             if not f.exists():
                 raise
             print('price download failed, using the copy from', time.ctime(f.stat().st_mtime), '-', e)
-    items = json.loads(f.read_text(encoding='utf-8'))
+    items = {k: v for k, v in table(league).items() if not k.startswith(SKIP)}
     for k in list(items):
         items[k]['icon'] = load_icon(icon_file(items[k]['url']))
         # shortcut: currency bigger than one cell is skipped, its icon URL has no size; add sizes by hand if one shows up

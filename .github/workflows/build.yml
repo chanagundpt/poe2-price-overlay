@@ -27,6 +27,9 @@ jobs:
       - run: python -m pip install -r src/requirements.txt pyinstaller==6.22.3
       - name: Test
         run: python src/prices.py && python tests/test_match.py
+      - name: Test the window, tray icon and labels
+        timeout-minutes: 5
+        run: python tests/test_window.py
       - name: Build
         run: python -m PyInstaller --noconfirm --clean --distpath .. src/PriceOverlay.spec && sha256sum ../PriceOverlay.exe
       - name: The program must start and stay open
@@ -41,7 +44,7 @@ jobs:
         if: always()
         with:
           name: screen
-          path: developer/screen.png
+          path: developer/*.png
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: PriceOverlay

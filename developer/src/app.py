@@ -3,7 +3,6 @@
 No login, no account data, no game memory or files, no clicks or keys sent to the game.
 """
 import ctypes
-import json
 import pathlib
 import sys
 import threading
@@ -12,24 +11,28 @@ import tkinter as tk
 import webbrowser
 from tkinter import messagebox, ttk
 
+import lookup
 import overlay
 import prices
+import tray
 import update
 
 NAME = 'Price Overlay'
+ICON = pathlib.Path(__file__).parent / 'icon.ico'
 REFRESH = 30 * 60       # s between price downloads
 RETRY = 60              # s before the next try after a failed one, and the shortest time between two clicks
 BG, CARD, TEXT, DIM = '#15161b', '#20222a', '#f0ece2', '#9a9da8'
 GOLD, GREEN, RED = '#ffd24a', '#6fd08c', '#ff7b72'
 SAFE = ('✓ ไม่มีการล็อกอิน ไม่ขอรหัสผ่านหรือข้อมูลบัญชี\n'
         '✓ เป็นแค่ overlay: ดูภาพหน้าจอแล้ววางป้ายราคาทับ\n'
+        '✓ อ่านข้อความที่คัดลอก เฉพาะตอนกด Ctrl+C ในเกม\n'
         '✓ ไม่อ่านหน่วยความจำเกม ไม่แก้ไฟล์เกม\n'
         '✓ ไม่กดปุ่มหรือคลิกแทนผู้เล่น')
 SETUP = 'ตั้งค่าจอในเกมเป็น "วินโดว์แบบเต็มจอ" (Windowed Fullscreen) ไม่ใช่ Fullscreen'
 STATUS = {'off': ('ปิดอยู่', 'กดปุ่มด้านล่างหรือ F6 เพื่อเปิด', DIM),
           'nogame': ('พร้อม รอเปิดเกม', 'เปิด Path of Exile 2 แบบวินโดว์แบบเต็มจอ', GOLD),
-          'back': ('พร้อม เจอเกมแล้ว', 'กลับไปที่เกม แล้วเปิดหน้าต่าง Favours', GREEN),
-          'wait': ('พร้อม', 'เปิดหน้าต่าง Favours ในเกม', GREEN),
+          'back': ('พร้อม เจอเกมแล้ว', 'กลับไปที่เกม', GREEN),
+          'wait': ('พร้อม', 'เปิดหน้าต่าง Favours หรือหน้าที่มีชื่อไอเทมในเกม', GREEN),
           'show': ('กำลังแสดงราคา', '{} ชิ้น', GREEN),
           'error': ('อ่านหน้าจอไม่ได้', 'กำลังลองใหม่เอง', RED)}
 
@@ -49,16 +52,48 @@ class App:
         self.names = {}                 # {league name: slug}
         self.busy, self.done, self.failed = False, None, False
         self.progress, self.due, self.tried = '', 0, -RETRY
+        self.closed = False
         self.new, self.version = None, ''     # newer release, and what the version button is doing: see VERSION_TEXT
         self.build()
         self.overlay = overlay.Overlay(root)
+        self.overlay.words = prices.settings().get('words') is not False
+        self.tray = tray.Tray(ICON, NAME)
+        self.told = False
+        self.menu = tk.Menu(root, tearoff=False)
+        self.menu.add_command(label='เปิดหน้าต่าง', command=self.open)
+        self.menu.add_command(label='เปิด/ปิดป้ายราคา (F6)', command=self.toggle)
+        self.menu.add_separator()
+        self.menu.add_command(label='ออกจากโปรแกรม', command=self.quit)
+        root.protocol('WM_DELETE_WINDOW', self.hide)
+        root.bind('<Unmap>', lambda e: e.widget is root and root.state() == 'iconic' and self.hide())
+        if any(prices.DIR.glob('prices-*.json')):       # the first time the window stays, to show the download
+            self.hide()
         threading.Thread(target=update.clean, daemon=True).start()
         self.poll()
+
+    def hide(self):
+        """Keep working behind the small icon next to the clock."""
+        if not self.tray.shown:
+            return self.quit() if self.root.state() == 'normal' else None
+        self.root.withdraw()
+        if not self.told:
+            self.told = True
+            self.tray.say('ทำงานอยู่เบื้องหลัง คลิกไอคอนนี้เพื่อเปิดหน้าต่าง คลิกขวาเพื่อออก')
+
+    def open(self):
+        self.root.deiconify()
+        self.root.lift()
+        self.root.focus_force()
+
+    def quit(self):
+        self.closed = True
+        self.tray.close()
+        self.root.destroy()
 
     def build(self):
         r = self.root
         r.title(NAME)
-        r.iconbitmap(default=str(pathlib.Path(__file__).parent / 'icon.ico'))
+        r.iconbitmap(default=str(ICON))
         r.configure(bg=BG, padx=18, pady=16)
         r.resizable(False, False)
         style = ttk.Style(r)
@@ -76,6 +111,8 @@ class App:
         self.switch = tk.Button(r, command=self.toggle, font=('Segoe UI', 12, 'bold'), relief='flat', bd=0, pady=9, cursor='hand2')
         self.switch.pack(fill='x', pady=(12, 14))
 
+        self.words = tk.Button(r, command=self.toggle_words, font=('Segoe UI', 10), relief='flat', bd=0, pady=6, bg=CARD, activebackground=CARD, cursor='hand2')
+        self.words.pack(fill='x', pady=(0, 12))
         self.text(r, 10, GOLD, value=SETUP)
         self.text(r, 10, DIM, value='ลีก')
         self.box = ttk.Combobox(r, state='disabled', font=('Segoe UI', 10), width=38)
@@ -85,6 +122,10 @@ class App:
         self.again = tk.Button(r, text='อัปเดตราคาตอนนี้', command=self.start, font=('Segoe UI', 10), relief='flat', bd=0, pady=6,
                                bg=CARD, fg=TEXT, activebackground=DIM, disabledforeground=DIM, cursor='hand2')
         self.again.pack(fill='x', pady=(8, 14))
+        self.text(r, 10, DIM, value='ค้นหาราคา (ชื่อภาษาอังกฤษ) หรือชี้ไอเทมในเกมแล้วกด Ctrl+C')
+        self.find = tk.Entry(r, font=('Segoe UI', 11), bg=CARD, fg=TEXT, insertbackground=TEXT, relief='flat', bd=6)
+        self.find.pack(fill='x', pady=(2, 4))
+        self.found = self.text(r, 10, TEXT)
         self.text(r, 9, GREEN, value=SAFE)
         self.ver = tk.Button(r, command=self.click_version, font=('Segoe UI', 10), relief='flat', bd=0, pady=6,
                              disabledforeground=DIM, cursor='hand2')
@@ -100,6 +141,10 @@ class App:
 
     def toggle(self):
         self.overlay.toggle()
+
+    def toggle_words(self):
+        self.overlay.words = not self.overlay.words
+        prices.settings(words=self.overlay.words)
 
     def click_version(self):
         if self.version == 'failed' or self.version == 'new' and not update.FROZEN:
@@ -136,7 +181,7 @@ class App:
         if slug != self.league:
             self.league = slug
             self.overlay.reader = None      # never show prices of the other league
-            prices.save(prices.DIR / 'settings.json', json.dumps({'league': slug}).encode())
+            prices.settings(league=slug)
             self.start()
 
     def start(self):
@@ -158,7 +203,7 @@ class App:
         try:
             items = prices.load(league=league, progress=lambda n, total: setattr(self, 'progress', f'{n}/{total}'))
             fresh = f.stat().st_mtime_ns != before      # load() falls back to the old file without an error
-            reader = overlay.Reader(items)
+            reader = overlay.Reader(items, prices.table(league))
             if height:
                 reader.resize(height)       # slow, so not in the window's thread
         except Exception as e:
@@ -182,9 +227,23 @@ class App:
         if self.version == 'restart':
             self.unlock()       # or the new program says it is already open
             update.restart()
-            return self.root.destroy()
+            return self.quit()
+        while self.tray.events:
+            if self.tray.events.pop(0) == tray.LEFT:
+                self.open()
+            else:
+                self.menu.tk_popup(*self.root.winfo_pointerxy())
+            if self.closed:
+                return
         self.show()
         self.root.after(200, self.poll)
+
+    def results(self, rd):
+        words = self.find.get()
+        if not rd or len(words.strip()) < 2:
+            return ''
+        names = lookup.search(rd.table, words)
+        return '\n'.join(f'{rd.price(n)[0]}   {n}' for n in names) or 'ไม่พบ'
 
     def show(self):
         o, rd = self.overlay, self.overlay.reader
@@ -198,12 +257,14 @@ class App:
         put(self.sub, text=sub.format(o.count))
         put(self.switch, text='เปิดอยู่ · กดเพื่อปิด (F6)' if o.on else 'ปิดอยู่ · กดเพื่อเปิด (F6)',
             bg=GREEN if o.on else DIM, activebackground=GREEN if o.on else DIM, fg=BG)
+        put(self.words, text='อ่านชื่อไอเทมบนจอ: ' + ('เปิดอยู่' if o.words else 'ปิดอยู่'), fg=GREEN if o.words else DIM, activeforeground=GREEN if o.words else DIM)
         if rd:
             at = time.strftime('%d/%m %H:%M', time.localtime(prices.price_file(self.league).stat().st_mtime))
             old = self.failed and not self.busy
             put(self.price, text=f'1 Divine = {rd.divine:.1f} chaos · ' + (f'โหลดใหม่ไม่ได้ ใช้ราคาเก่า {at}' if old else f'ราคาเมื่อ {at}'), fg=RED if old else TEXT)
         else:
             put(self.price, text='ยังไม่มีราคา', fg=DIM)
+        put(self.found, text=self.results(rd))
         put(self.again, text='กำลังอัปเดต...' if self.busy else 'อัปเดตราคาตอนนี้',
             state='disabled' if self.busy or time.monotonic() - self.tried < RETRY else 'normal')
         text, bg, fg = VERSION_TEXT[self.version]
@@ -221,10 +282,7 @@ def put(widget, **new):
 
 def pick(names):
     """The league the user chose last time while it still runs, else the current softcore one."""
-    try:
-        saved = json.loads((prices.DIR / 'settings.json').read_text(encoding='utf-8'))['league']
-    except (OSError, ValueError, KeyError, TypeError):
-        saved = None
+    saved = prices.settings().get('league')
     known = list((names or {'': prices.LEAGUE}).values())
     # league list down: trust the saved one only if we have its prices, which also proves it is a real slug
     if saved in known or not names and isinstance(saved, str) and saved.isalnum() and prices.price_file(saved).exists():
@@ -241,6 +299,8 @@ def main():
     root = tk.Tk()
     if running:
         root.withdraw()
+        if tray.wake():
+            sys.exit()
         messagebox.showinfo(NAME, 'โปรแกรมเปิดอยู่แล้ว')
         sys.exit()
     try:

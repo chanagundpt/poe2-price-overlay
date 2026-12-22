@@ -1,0 +1,1 @@
+`det.onnx` and `rec.onnx` are the PP-OCRv3 text detection and recognition models of [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR), taken unchanged from the `rapidocr_onnxruntime` 1.2.3 package ([RapidOCR](https://github.com/RapidAI/RapidOCR)). `keys.txt` is the character list stored inside `rec.onnx`. Copyright PaddlePaddle / Baidu, [Apache License 2.0](LICENSE).
