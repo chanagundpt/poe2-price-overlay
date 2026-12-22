@@ -34,12 +34,56 @@ until('prices ready', lambda: a.overlay.reader)
 assert tray.wake()
 until('click on the icon opens the window', lambda: root.state() == 'normal', 5)
 a.find.insert(0, 'divine')
-until('search', lambda: 'Divine Orb' in a.found['text'], 5)
+until('search', lambda: a.panel.now['results'][:1] == [('Divine Orb', '1.0d')], 5)
 root.geometry('+40+40')
 until('version checked', lambda: a.version not in ('', 'check'), 30)
 until('drawn', lambda t=time.monotonic(): time.monotonic() - t > 1, 5)
-x, y = root.winfo_rootx(), root.winfo_rooty()
-ImageGrab.grab((x, y, x + root.winfo_width(), y + root.winfo_height())).save(HERE.parent / 'window.png')
+
+
+def window(name):
+    x, y = root.winfo_rootx(), root.winfo_rooty()
+    ImageGrab.grab((x, y, x + root.winfo_width(), y + root.winfo_height())).save(HERE.parent / name)
+
+
+def click(box):
+    """A real mouse click on a part of the window."""
+    x, y, w, h = (a.panel.px(n) for n in box)
+    overlay.user32.SetCursorPos(root.winfo_rootx() + x + w // 2, root.winfo_rooty() + y + h // 2)
+    until('mouse', lambda t=time.monotonic(): time.monotonic() - t > .2, 5)
+    overlay.user32.mouse_event(2, 0, 0, 0, 0)
+    overlay.user32.mouse_event(4, 0, 0, 0, 0)
+
+
+window('window.png')
+assert a.panel.divine and a.panel.c.itemcget(a.panel.divine, 'text') == f'{a.overlay.reader.divine:.1f} chaos'
+work, tick = [], a.panel.tick
+
+
+def timed():
+    t = time.perf_counter()
+    tick()
+    work.append(time.perf_counter() - t)
+
+
+a.panel.tick = timed
+tab, switch = (a.panel.pills[n]['segments'] for n in ('tab', 'switch'))
+click(tab[1])
+until('second tab', lambda: a.panel.tab == 1 and not a.panel.moves, 8)
+window('window-help.png')
+click(switch[1])
+until('switch turns it off', lambda: not a.overlay.on and a.panel.now['on'] is False, 5)
+until('the drop is on its way', lambda t=time.monotonic(): time.monotonic() - t > .5, 5)
+window('window-flow.png')
+until('capsule arrived', lambda: not a.panel.moves, 8)
+assert a.panel.pills['switch']['box'] == switch[1]
+window('window-off.png')
+click(switch[0])
+until('switch turns it on', lambda: a.overlay.on, 5)
+click(tab[0])
+until('first tab', lambda: a.panel.tab == 0 and not a.panel.moves, 8)
+print('drawing one frame: average %.1f ms, longest %.1f ms' % (sum(work) / len(work) * 1000, max(work) * 1000))
+assert sum(work) / len(work) < .016, 'motion is not smooth'
+overlay.user32.SetCursorPos(1, 1)
 
 real = overlay.game_rect
 game = tk.Toplevel(root, bg='#202020')      # stands in for the game, showing the Runeshape window

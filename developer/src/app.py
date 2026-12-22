@@ -9,26 +9,20 @@ import threading
 import time
 import tkinter as tk
 import webbrowser
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 
 import lookup
 import overlay
+import panel
 import prices
 import tray
 import update
+from panel import GOLD, GREEN, RED
 
 NAME = 'Price Overlay'
 ICON, ON, OFF = (pathlib.Path(__file__).parent / f for f in ('icon.ico', 'on.ico', 'off.ico'))      # ON and OFF have a green or red dot
 REFRESH = 30 * 60       # s between price downloads
 RETRY = 60              # s before the next try after a failed one, and the shortest time between two clicks
-BG, CARD, TEXT, DIM = '#15161b', '#20222a', '#f0ece2', '#9a9da8'
-GOLD, GREEN, RED = '#ffd24a', '#6fd08c', '#ff7b72'
-SAFE = ('✓ ไม่มีการล็อกอิน ไม่ขอรหัสผ่านหรือข้อมูลบัญชี\n'
-        '✓ อ่านจอเฉพาะตอนคุณกด F1 ครั้งละ 1 ภาพ ไม่อ่านเองเบื้องหลัง\n'
-        '✓ อ่านข้อความที่คัดลอก เฉพาะตอนกด Ctrl+C ในเกม\n'
-        '✓ ไม่อ่านหน่วยความจำเกม ไม่แก้ไฟล์เกม\n'
-        '✓ ไม่กดปุ่มหรือคลิกแทนผู้เล่น')
-SETUP = 'ตั้งค่าจอในเกมเป็น "วินโดว์แบบเต็มจอ" (Windowed Fullscreen) ไม่ใช่ Fullscreen'
 STATUS = {'off': ('ปิดอยู่', 'กดปุ่มด้านล่างเพื่อเปิด', RED),
           'nogame': ('พร้อม รอเปิดเกม', 'เปิด Path of Exile 2 แบบวินโดว์แบบเต็มจอ', GOLD),
           'back': ('พร้อม เจอเกมแล้ว', 'กลับไปที่เกม แล้วกด F1 เพื่ออ่านราคา', GREEN),
@@ -36,13 +30,14 @@ STATUS = {'off': ('ปิดอยู่', 'กดปุ่มด้านล่
           'busy': ('กำลังอ่านราคา', 'รอสักครู่', GREEN),
           'show': ('กำลังแสดงราคา', '{} ชิ้น', GREEN)}
 
-VERSION_TEXT = {'': ('v{old}', CARD, DIM),
-                'check': ('v{old} · กำลังเช็กเวอร์ชันใหม่...', CARD, DIM),
-                'latest': ('v{old} ล่าสุดแล้ว · กดเพื่อเช็กอีกครั้ง', CARD, TEXT),
-                'unknown': ('v{old} · เช็กเวอร์ชันไม่ได้ กดเพื่อลองใหม่', CARD, TEXT),
-                'new': ('มีเวอร์ชันใหม่ {new} · กดเพื่ออัปเดต', GOLD, BG),
-                'install': ('กำลังดาวน์โหลด {new} แล้วจะเปิดใหม่เอง...', CARD, DIM),
-                'failed': ('อัปเดตไม่ได้ · กดเพื่อเปิดหน้าดาวน์โหลด', RED, BG)}
+# words, colour of the button, can be clicked
+VERSION_TEXT = {'': ('v{old}', None, False),
+                'check': ('v{old} · กำลังเช็กเวอร์ชันใหม่...', None, False),
+                'latest': ('v{old} ล่าสุดแล้ว · กดเพื่อเช็กอีกครั้ง', None, True),
+                'unknown': ('v{old} · เช็กเวอร์ชันไม่ได้ กดเพื่อลองใหม่', None, True),
+                'new': ('มีเวอร์ชันใหม่ {new} · กดเพื่ออัปเดต', GOLD, True),
+                'install': ('กำลังดาวน์โหลด {new} แล้วจะเปิดใหม่เอง...', None, False),
+                'failed': ('อัปเดตไม่ได้ · กดเพื่อเปิดหน้าดาวน์โหลด', RED, True)}
 
 
 class App:
@@ -54,8 +49,11 @@ class App:
         self.progress, self.due, self.tried = '', 0, -RETRY
         self.closed = False
         self.new, self.version = None, ''     # newer release, and what the version button is doing: see VERSION_TEXT
-        self.build()
+        root.title(NAME)
+        root.iconbitmap(default=str(ICON))
         self.overlay = overlay.Overlay(root)
+        self.panel = panel.Panel(root, ICON, self.overlay.font, self.toggle, self.choose, self.start, self.click_version)
+        self.find = self.panel.find
         self.tray = tray.Tray(ON, NAME, NAME)
         self.told = False
         self.menu = tk.Menu(root, tearoff=False)
@@ -80,7 +78,11 @@ class App:
             self.tray.say(first + 'ทำงานอยู่ที่ไอคอนนี้ · กด F1 ในเกมเพื่ออ่านราคา · คลิกเพื่อเปิดหน้าต่าง คลิกขวาเพื่อออก')
 
     def open(self):
-        self.root.deiconify()
+        if self.root.state() != 'normal':
+            self.show()
+            self.root.attributes('-alpha', 0)
+            self.root.deiconify()
+            self.panel.arrive()
         self.root.lift()
         self.root.focus_force()
 
@@ -88,55 +90,6 @@ class App:
         self.closed = True
         self.tray.close()
         self.root.destroy()
-
-    def build(self):
-        r = self.root
-        r.title(NAME)
-        r.iconbitmap(default=str(ICON))
-        r.configure(bg=BG, padx=18, pady=16)
-        r.resizable(False, False)
-        style = ttk.Style(r)
-        style.theme_use('clam')
-        style.configure('TCombobox', fieldbackground=CARD, background=CARD, foreground=TEXT, arrowcolor=TEXT, bordercolor=DIM, padding=5)
-        style.map('TCombobox', fieldbackground=[('readonly', CARD)], foreground=[('disabled', DIM), ('readonly', TEXT)],
-                  selectbackground=[('readonly', CARD)], selectforeground=[('readonly', TEXT)])
-        for k, v in (('background', CARD), ('foreground', TEXT), ('selectBackground', GOLD), ('selectForeground', BG)):
-            r.option_add('*TCombobox*Listbox.' + k, v)
-
-        card = tk.Frame(r, bg=CARD, padx=16, pady=12)
-        card.pack(fill='x')
-        self.dot = tk.Label(card, text='●', bg=CARD, font=('Segoe UI', 15))
-        self.dot.pack(side='right', anchor='n')
-        self.head = self.text(card, 15, TEXT, True)
-        self.sub = self.text(card, 10, DIM)
-        self.switch = tk.Button(r, command=self.toggle, font=('Segoe UI', 12, 'bold'), relief='flat', bd=0, pady=9, cursor='hand2')
-        self.switch.pack(fill='x', pady=(12, 14))
-
-        self.text(r, 10, GOLD, value=SETUP)
-        self.text(r, 10, DIM, value='ลีก')
-        self.box = ttk.Combobox(r, state='disabled', font=('Segoe UI', 10), width=38)
-        self.box.pack(fill='x', pady=(2, 10))
-        self.box.bind('<<ComboboxSelected>>', self.choose)
-        self.price = self.text(r, 10, TEXT)
-        self.again = tk.Button(r, text='อัปเดตราคาตอนนี้', command=self.start, font=('Segoe UI', 10), relief='flat', bd=0, pady=6,
-                               bg=CARD, fg=TEXT, activebackground=DIM, disabledforeground=DIM, cursor='hand2')
-        self.again.pack(fill='x', pady=(8, 14))
-        self.text(r, 10, DIM, value='ค้นหาราคา (ชื่อภาษาอังกฤษ) หรือชี้ไอเทมในเกมแล้วกด Ctrl+C')
-        self.find = tk.Entry(r, font=('Segoe UI', 11), bg=CARD, fg=TEXT, insertbackground=TEXT, relief='flat', bd=6)
-        self.find.pack(fill='x', pady=(2, 4))
-        self.found = self.text(r, 10, TEXT)
-        self.text(r, 9, GREEN, value=SAFE)
-        self.ver = tk.Button(r, command=self.click_version, font=('Segoe UI', 10), relief='flat', bd=0, pady=6,
-                             disabledforeground=DIM, cursor='hand2')
-        self.ver.pack(fill='x', pady=(12, 8))
-        self.text(r, 8, DIM, value='ราคาจาก poe2scout.com · ไม่เกี่ยวข้องกับ Grinding Gear Games')
-
-    @staticmethod
-    def text(parent, size, colour, bold=False, value=''):
-        w = tk.Label(parent, text=value, bg=parent['bg'], fg=colour, justify='left', anchor='w', wraplength=380,
-                     font=('Segoe UI', size, 'bold' if bold else 'normal'))
-        w.pack(fill='x', pady=1)
-        return w
 
     def toggle(self):
         self.overlay.toggle()
@@ -170,9 +123,8 @@ class App:
             print('update failed:', e)
             self.version = 'failed'
 
-    def choose(self, _):
-        slug = self.names[self.box.get()]
-        self.box.selection_clear()
+    def choose(self, name):
+        slug = self.names[name]
         if slug != self.league:
             self.league = slug
             self.overlay.reader = None      # never show prices of the other league
@@ -211,8 +163,6 @@ class App:
             self.league, self.failed = league, not fresh
             if names:
                 self.names = names
-                self.box['values'] = list(names)
-                self.box.set(next((n for n, s in names.items() if s == league), ''))
             self.overlay.reader = reader or self.overlay.reader
             self.due = time.monotonic() + (REFRESH if fresh else RETRY)
         if not self.busy and time.monotonic() >= self.due:
@@ -236,9 +186,8 @@ class App:
     def results(self, rd):
         words = self.find.get()
         if not rd or len(words.strip()) < 2:
-            return ''
-        names = lookup.search(rd.table, words)
-        return '\n'.join(f'{rd.price(n)[0]}   {n}' for n in names) or 'ไม่พบ'
+            return []
+        return [(n, rd.price(n)[0]) for n in lookup.search(rd.table, words)][:panel.ROWS] or [('ไม่พบ', '')]
 
     def show(self):
         o, rd = self.overlay, self.overlay.reader
@@ -247,33 +196,19 @@ class App:
         elif self.busy:
             head, sub, colour = 'กำลังโหลดราคา', f'รูปไอเทม {self.progress} (ครั้งแรกใช้เวลาสักครู่)' if self.progress else 'รอสักครู่', GOLD
         else:
-            head, sub, colour = 'โหลดราคาไม่ได้', 'เช็กอินเทอร์เน็ต โปรแกรมจะลองใหม่เองใน 1 นาที', RED
-        put(self.head, text=head, fg=colour)
-        put(self.dot, fg=GREEN if o.on else RED)
+            head, sub, colour = 'โหลดราคาไม่ได้', 'เช็กอินเทอร์เน็ต จะลองใหม่เองใน 1 นาที', RED
         self.tray.change(ON if o.on else OFF, f'{NAME} · ' + ('เปิดใช้งาน กด F1 ในเกมเพื่ออ่านราคา' if o.on else 'ปิดอยู่'))
-        put(self.sub, text=sub.format(o.count))
-        put(self.switch, text='เปิดใช้งานอยู่ · กดเพื่อปิด' if o.on else 'ปิดอยู่ · กดเพื่อเปิด',
-            bg=GREEN if o.on else RED, activebackground=GREEN if o.on else RED, fg=BG)
+        old, note = False, ''
         if rd:
             at = time.strftime('%d/%m %H:%M', time.localtime(prices.price_file(self.league).stat().st_mtime))
             old = self.failed and not self.busy
-            put(self.price, text=f'1 Divine = {rd.divine:.1f} chaos · ' + (f'โหลดใหม่ไม่ได้ ใช้ราคาเก่า {at}' if old else f'ราคาเมื่อ {at}'), fg=RED if old else TEXT)
-        else:
-            put(self.price, text='ยังไม่มีราคา', fg=DIM)
-        put(self.found, text=self.results(rd))
-        put(self.again, text='กำลังอัปเดต...' if self.busy else 'อัปเดตราคาตอนนี้',
-            state='disabled' if self.busy or time.monotonic() - self.tried < RETRY else 'normal')
-        text, bg, fg = VERSION_TEXT[self.version]
-        put(self.ver, text=text.format(old=update.VERSION, new=self.new and self.new['tag']), bg=bg, activebackground=bg, fg=fg,
-            state='disabled' if self.version in ('', 'check', 'install') else 'normal')
-        put(self.box, state='readonly' if self.names and not self.busy else 'disabled')
-
-
-def put(widget, **new):
-    """Change only what differs: a widget redraws on every configure."""
-    new = {k: v for k, v in new.items() if str(widget[k]) != str(v)}
-    if new:
-        widget.configure(**new)
+            note = f'โหลดใหม่ไม่ได้ ใช้ราคาเก่า {at}' if old else f'ราคาเมื่อ {at}'
+        words, kind, clickable = VERSION_TEXT.get(self.version, VERSION_TEXT['install'])
+        self.panel.set(on=o.on, head=head, sub=sub.format(o.count), rgb=colour,
+                       names=list(self.names), league=next((n for n, s in self.names.items() if s == self.league), ''), busy=self.busy,
+                       divine=rd and rd.divine, note=note, old=old, refresh=not self.busy and time.monotonic() - self.tried >= RETRY,
+                       version=words.format(old=update.VERSION, new=self.new and self.new['tag']), kind=kind, version_on=clickable,
+                       results=self.results(rd))
 
 
 def pick(names):

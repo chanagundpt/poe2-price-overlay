@@ -63,7 +63,9 @@ time.sleep(3)
 photo('3-on')
 click(*ICON, right=True)
 photo('4-menu')
-click(ICON[0] + 50, ICON[1] - 40)       # the on/off line, just above the mouse
+user32.SetCursorPos(ICON[0] + 50, ICON[1] - 40)     # the on/off line, just above the mouse
+time.sleep(2)       # until the tip of the icon is gone, it lies over the menu
+click(ICON[0] + 50, ICON[1] - 40)
 user32.SetCursorPos(W // 3, H // 2)
 time.sleep(1)
 photo('5-off')
