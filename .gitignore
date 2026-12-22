@@ -2,7 +2,7 @@ __pycache__/
 .venv/
 build/
 window.png
-demo.png
+demo*.png
 screen.png
 /PriceOverlay.exe*
 # prices and game icons: downloaded on first run

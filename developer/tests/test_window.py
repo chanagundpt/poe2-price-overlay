@@ -48,7 +48,8 @@ game.attributes('-topmost', True)
 picture = tk.PhotoImage(file=str(HERE / 'samples' / 'runeshape.png'))
 tk.Label(game, image=picture, bd=0).place(x=400, y=100)
 game.update()
-overlay.game_rect = lambda: (game.winfo_rootx(), game.winfo_rooty(), game.winfo_width(), game.winfo_height())
+at = game.winfo_rootx(), game.winfo_rooty(), game.winfo_width(), game.winfo_height()
+overlay.game_rect = lambda: at      # also called from the reading thread, which must not use tkinter
 until('names on the screen get prices', lambda: len(a.overlay.wcanvas.find_all()) >= 10 and a.overlay.wroot.winfo_width() > 30, 20)
 labels = [t for _, t, _ in a.overlay.wshown[1]]
 print(labels)
@@ -88,6 +89,7 @@ root.clipboard_append(text)
 until('copied item gets a price', lambda: a.overlay.tip_end and a.overlay.tip.winfo_width() > 50, 5)
 shown = a.overlay.paper.itemcget(a.overlay.paper.find_all()[-1], 'text')
 assert 'Divine Orb' in shown and 'x3 = 3.0d' in shown, shown
+photo('demo-copy.png', a.overlay.tip)
 until('the price goes away', lambda: a.overlay.tip.winfo_width() == 1, 10)
 overlay.game_rect = real
 
