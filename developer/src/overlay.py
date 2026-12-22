@@ -147,7 +147,7 @@ class Reader:
 
     def words(self, lines, shape):
         """The same for item names found in text: the price left of the name, or right of it when there is no room."""
-        size, out = max(13, shape[0] / 1080 * 16), []
+        size, out = max(15, shape[0] / 1080 * 20), []
         for (x0, y0, x1, y1), name, count in self.names.lines(lines):
             room = x0 > size * 5
             out.append((x0 - 8 if room else x1 + 8, (y0 + y1) / 2, 'e' if room else 'w', size, *self.price(name, count)))
