@@ -289,6 +289,7 @@ class Overlay:
         a, b, d, e = c.bbox('all')      # only as big as needed
         c.move('all', -a, -b)
         self.wroot.geometry(f'{d - a}x{e - b}+{rect[0] + a}+{rect[1] + b}')
+        self.wroot.lift()
 
     def flash(self, rect):
         """A green or red dot at the top of the game for a moment: the game covers the icon next to the clock."""

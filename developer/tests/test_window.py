@@ -10,7 +10,7 @@ sys.path.insert(0, str(HERE.parent / 'src'))
 import app
 import overlay
 import tray
-from PIL import ImageGrab
+from PIL import Image, ImageGrab
 
 app.ctypes.windll.shcore.SetProcessDpiAwareness(2)
 root = tk.Tk()
@@ -70,6 +70,9 @@ def photo(name, *tops):
 
 
 photo('demo.png', a.overlay.wroot)
+with Image.open(HERE.parent / 'demo.png') as im:
+    edge = im.convert('RGB').getdata()
+assert sum(p == (16, 16, 20) for p in edge) > 500, 'labels are under the game window'
 before = a.tray.icon
 a.toggle()
 until('F1 off: red dot, no labels', lambda: a.tray.icon != before and 'ปิดอยู่' in a.tray.tip and not c.find_all(), 5)
