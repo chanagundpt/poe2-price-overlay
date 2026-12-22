@@ -91,9 +91,10 @@ def photo(name, *tops):
 
 
 photo('demo.png', a.overlay.root, a.overlay.tip)
-with Image.open(HERE.parent / 'demo.png') as im:
-    edge = im.convert('RGB').getdata()
-assert sum(p == (16, 16, 20) for p in edge) > 500, 'labels are under the game window'
+with Image.open(HERE.parent / 'demo.png') as im:       # just left of "2x Runic Alloy" and "3x Artificer's Orb"
+    for top in (450, 494):
+        dark = sum(p == (16, 16, 20) for p in im.convert('RGB').crop((650, top, 765, top + 30)).getdata())
+        assert dark > 150, ('no label next to the name', top, dark)
 grabs.clear()
 until('labels go away by themselves', lambda: not c.find_all(), 15)
 assert not grabs, 'the screen was read without a key press'

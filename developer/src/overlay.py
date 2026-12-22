@@ -187,6 +187,12 @@ def over(root):
     return top, canvas
 
 
+def place(top, geometry):
+    top.geometry(geometry)
+    top.update_idletasks()      # move first: a raise forgets a move that is still waiting
+    top.lift()
+
+
 def game_font():
     """The game's look: Fontin when the player has installed it (its licence does not let us include it), else Alegreya, which is close."""
     if 'Fontin' in tkfont.families():
@@ -298,8 +304,7 @@ class Overlay:
             c.tag_lower(c.create_rectangle(x1 - 3, y1, x2 + 3, y2, fill='#101014', outline=colour), t)
         x1, y1, x2, y2 = c.bbox('all')      # only as big as needed
         c.move('all', -x1, -y1)
-        self.root.geometry(f'{x2 - x1}x{y2 - y1}+{rect[0] + x1}+{rect[1] + y1}')
-        self.root.lift()
+        place(self.root, f'{x2 - x1}x{y2 - y1}+{rect[0] + x1}+{rect[1] + y1}')
 
     def look_clipboard(self):
         """Price of an item copied with Ctrl+C in the game. Read once for each time the player presses it."""
@@ -325,8 +330,7 @@ class Overlay:
         w, h, r = x2 + 12, y2 + 6, size * .4
         self.paper.tag_lower(self.paper.create_rectangle(0, 0, w - 1, h - 1, fill='#101014', outline='#8a6a2f'), t)
         self.paper.create_oval(size - r, h / 2 - r, size + r, h / 2 + r, fill=colour, outline='')
-        self.tip.geometry(f'{w}x{h}+{rect[0] + (rect[2] - w) // 2}+{rect[1] + round(rect[3] * .04)}')
-        self.tip.lift()
+        place(self.tip, f'{w}x{h}+{rect[0] + (rect[2] - w) // 2}+{rect[1] + round(rect[3] * .04)}')
         self.tip_end = time.monotonic() + seconds
 
     def show_tip(self, rect, title, name, count):
@@ -347,6 +351,5 @@ class Overlay:
         user32.GetCursorPos(ctypes.byref(at))
         x = max(rect[0], min(at.x + 24, rect[0] + rect[2] - w))
         y = max(rect[1], min(at.y + 24, rect[1] + rect[3] - h))
-        self.tip.geometry(f'{w}x{h}+{x}+{y}')
-        self.tip.lift()
+        place(self.tip, f'{w}x{h}+{x}+{y}')
         self.tip_end = time.monotonic() + TIP
