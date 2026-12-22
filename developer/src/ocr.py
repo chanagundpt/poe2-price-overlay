@@ -18,7 +18,6 @@ class Ocr:
     def __init__(self):
         self.det, self.rec = net('det.onnx'), net('rec.onnx')
         self.keys = ['', *(MODELS / 'keys.txt').read_text(encoding='utf-8').split('\n'), ' ']
-        self.seen = {}      # {box: (small copy, text)} of the last picture: text that stands still is read once
 
     def find(self, img):
         """Boxes (x0, y0, x1, y1) around lines of text."""
@@ -47,12 +46,5 @@ class Ocr:
 
     def read(self, img):
         """[((x0, y0, x1, y1), text)]"""
-        now = {}
-        for box in self.find(img):
-            x0, y0, x1, y1 = box
-            crop = img[y0:y1, x0:x1]
-            small = cv2.resize(crop, (64, 12), interpolation=cv2.INTER_AREA).astype(np.int16)
-            old = self.seen.get(box)
-            now[box] = old if old and np.abs(old[0] - small).mean() < 3 else (small, self.line(crop))
-        self.seen = now
-        return [(b, t) for b, (_, t) in now.items() if t]
+        found = [(b, self.line(img[b[1]:b[3], b[0]:b[2]])) for b in self.find(img)]
+        return [(b, t) for b, t in found if t]

@@ -49,12 +49,33 @@ picture = tk.PhotoImage(file=str(HERE / 'samples' / 'runeshape.png'))
 tk.Label(game, image=picture, bd=0).place(x=400, y=100)
 game.update()
 at = game.winfo_rootx(), game.winfo_rooty(), game.winfo_width(), game.winfo_height()
-overlay.game_rect = lambda: at      # also called from the reading thread, which must not use tkinter
-until('names on the screen get prices', lambda: len(a.overlay.wcanvas.find_all()) >= 10 and a.overlay.wroot.winfo_width() > 30, 20)
-labels = [t for _, t, _ in a.overlay.wshown[1]]
+overlay.game_rect = lambda: at
+grabs, grab = [], overlay.ImageGrab.grab
+
+
+def counted(*args, **more):
+    grabs.append(1)
+    return grab(*args, **more)
+
+
+overlay.ImageGrab.grab = counted
+c = a.overlay.canvas
+
+
+def press():
+    """The F1 key, as the player presses it."""
+    overlay.user32.keybd_event(overlay.HOTKEY, 0, 0, 0)
+    overlay.user32.keybd_event(overlay.HOTKEY, 0, 2, 0)
+
+
+until('nothing is read before the key', lambda t=time.monotonic(): time.monotonic() - t > 3, 5)
+assert not grabs and not c.find_all()
+press()
+until('F1 shows prices', lambda: len(c.find_all()) >= 10 and a.overlay.root.winfo_width() > 30, 20)
+labels = [c.itemcget(t, 'text') for t in c.find_all() if c.type(t) == 'text']
 print(labels)
 assert a.overlay.reader.price('Runic Alloy', 2)[0] in labels and a.overlay.reader.price("Artificer's Orb", 3)[0] in labels
-c = a.overlay.wcanvas
+assert len(grabs) == 1, grabs
 assert tkfont.Font(font=(a.overlay.font, -20, 'bold')).actual('family') == a.overlay.font != 'Segoe UI', a.overlay.font
 
 
@@ -69,31 +90,35 @@ def photo(name, *tops):
             ImageGrab.grab((x, y, x + w, y + h), include_layered_windows=True).save(HERE.parent / name)
 
 
-photo('demo.png', a.overlay.wroot)
+photo('demo.png', a.overlay.root, a.overlay.tip)
 with Image.open(HERE.parent / 'demo.png') as im:
     edge = im.convert('RGB').getdata()
 assert sum(p == (16, 16, 20) for p in edge) > 500, 'labels are under the game window'
+grabs.clear()
+until('labels go away by themselves', lambda: not c.find_all(), 15)
+assert not grabs, 'the screen was read without a key press'
 before = a.tray.icon
 a.toggle()
-until('F1 off: red dot, no labels', lambda: a.tray.icon != before and 'ปิดอยู่' in a.tray.tip and not c.find_all(), 5)
+until('off: red dot', lambda: a.tray.icon != before and 'ปิดอยู่' in a.tray.tip, 5)
+press()
+until('F1 while off', lambda: a.overlay.tip_end, 5)
 photo('demo-off.png', a.overlay.tip)
+assert not grabs[1:], 'only the photo'
 a.toggle()
-until('F1 on: green dot, labels', lambda: a.tray.icon == before and c.find_all(), 20)
-a.toggle_words()
-until('the switch turns them off', lambda: not c.find_all(), 5)
-a.toggle_words()
-until('and on', lambda: c.find_all(), 20)
+until('on: green dot', lambda: a.tray.icon == before, 5)
+press()
+until('F1 again', lambda: c.find_all(), 20)
 game.destroy()
-overlay.game_rect = real
-until('they go away with the game', lambda: not c.find_all(), 5)
+overlay.game_rect = lambda: None
+until('labels go away with the game', lambda: not c.find_all() and not a.overlay.tip_end, 5)
 
 text = 'Item Class: Stackable Currency\r\nRarity: Currency\r\nDivine Orb\r\n--------\r\nStack Size: 3/20\r\n'
+overlay.game_rect = lambda: (0, 0, 1000, 700)
 root.clipboard_clear()
 root.clipboard_append(text)
-until('dot gone', lambda: not a.overlay.tip_end, 5)
-until('copy outside the game is ignored', lambda t=time.monotonic(): time.monotonic() - t > 1, 5)
+until('copy without Ctrl+C is ignored', lambda t=time.monotonic(): time.monotonic() - t > 1, 5)
 assert not a.overlay.tip_end
-overlay.game_rect = lambda: (0, 0, 1000, 700)
+a.overlay.copy_key = time.monotonic()       # as if Ctrl+C was pressed; the real keys would stop this test
 root.clipboard_clear()
 root.clipboard_append(text)
 until('copied item gets a price', lambda: a.overlay.tip_end and a.overlay.tip.winfo_width() > 50, 5)

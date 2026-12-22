@@ -65,7 +65,7 @@ def leagues():
 
 
 def settings(**new):
-    """The user's choices {league, words}; `new` ones are saved."""
+    """The user's choices, such as {league}; `new` ones are saved."""
     f = DIR / 'settings.json'
     try:
         old = json.loads(f.read_text(encoding='utf-8'))

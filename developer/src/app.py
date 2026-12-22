@@ -24,17 +24,17 @@ RETRY = 60              # s before the next try after a failed one, and the shor
 BG, CARD, TEXT, DIM = '#15161b', '#20222a', '#f0ece2', '#9a9da8'
 GOLD, GREEN, RED = '#ffd24a', '#6fd08c', '#ff7b72'
 SAFE = ('✓ ไม่มีการล็อกอิน ไม่ขอรหัสผ่านหรือข้อมูลบัญชี\n'
-        '✓ เป็นแค่ overlay: ดูภาพหน้าจอแล้ววางป้ายราคาทับ\n'
+        '✓ อ่านจอเฉพาะตอนคุณกด F1 ครั้งละ 1 ภาพ ไม่อ่านเองเบื้องหลัง\n'
         '✓ อ่านข้อความที่คัดลอก เฉพาะตอนกด Ctrl+C ในเกม\n'
         '✓ ไม่อ่านหน่วยความจำเกม ไม่แก้ไฟล์เกม\n'
         '✓ ไม่กดปุ่มหรือคลิกแทนผู้เล่น')
 SETUP = 'ตั้งค่าจอในเกมเป็น "วินโดว์แบบเต็มจอ" (Windowed Fullscreen) ไม่ใช่ Fullscreen'
-STATUS = {'off': ('ปิดอยู่', 'กดปุ่มด้านล่างหรือ F1 เพื่อเปิด', DIM),
+STATUS = {'off': ('ปิดอยู่', 'กดปุ่มด้านล่างเพื่อเปิด', RED),
           'nogame': ('พร้อม รอเปิดเกม', 'เปิด Path of Exile 2 แบบวินโดว์แบบเต็มจอ', GOLD),
-          'back': ('พร้อม เจอเกมแล้ว', 'กลับไปที่เกม', GREEN),
-          'wait': ('พร้อม', 'เปิดหน้าต่าง Favours หรือหน้าที่มีชื่อไอเทมในเกม', GREEN),
-          'show': ('กำลังแสดงราคา', '{} ชิ้น', GREEN),
-          'error': ('อ่านหน้าจอไม่ได้', 'กำลังลองใหม่เอง', RED)}
+          'back': ('พร้อม เจอเกมแล้ว', 'กลับไปที่เกม แล้วกด F1 เพื่ออ่านราคา', GREEN),
+          'ready': ('พร้อม', 'กด F1 ในเกมเพื่ออ่านราคา', GREEN),
+          'busy': ('กำลังอ่านราคา', 'รอสักครู่', GREEN),
+          'show': ('กำลังแสดงราคา', '{} ชิ้น', GREEN)}
 
 VERSION_TEXT = {'': ('v{old}', CARD, DIM),
                 'check': ('v{old} · กำลังเช็กเวอร์ชันใหม่...', CARD, DIM),
@@ -56,12 +56,11 @@ class App:
         self.new, self.version = None, ''     # newer release, and what the version button is doing: see VERSION_TEXT
         self.build()
         self.overlay = overlay.Overlay(root)
-        self.overlay.words = prices.settings().get('words') is not False
         self.tray = tray.Tray(ON, NAME, NAME)
         self.told = False
         self.menu = tk.Menu(root, tearoff=False)
         self.menu.add_command(label='เปิดหน้าต่าง', command=self.open)
-        self.menu.add_command(label='เปิด/ปิดป้ายราคา (F1)', command=self.toggle)
+        self.menu.add_command(label='เปิด/ปิดการใช้งาน', command=self.toggle)
         self.menu.add_separator()
         self.menu.add_command(label='ออกจากโปรแกรม', command=self.quit)
         root.protocol('WM_DELETE_WINDOW', self.hide)
@@ -78,7 +77,7 @@ class App:
         if not self.told:
             self.told = True
             first = '' if any(prices.DIR.glob('prices-*.json')) else 'ครั้งแรกกำลังโหลดราคาและรูป รอสักครู่ · '
-            self.tray.say(first + 'ทำงานอยู่ที่ไอคอนนี้ · F1 เปิด/ปิด · คลิกเพื่อเปิดหน้าต่าง คลิกขวาเพื่อออก')
+            self.tray.say(first + 'ทำงานอยู่ที่ไอคอนนี้ · กด F1 ในเกมเพื่ออ่านราคา · คลิกเพื่อเปิดหน้าต่าง คลิกขวาเพื่อออก')
 
     def open(self):
         self.root.deiconify()
@@ -113,8 +112,6 @@ class App:
         self.switch = tk.Button(r, command=self.toggle, font=('Segoe UI', 12, 'bold'), relief='flat', bd=0, pady=9, cursor='hand2')
         self.switch.pack(fill='x', pady=(12, 14))
 
-        self.words = tk.Button(r, command=self.toggle_words, font=('Segoe UI', 10), relief='flat', bd=0, pady=6, bg=CARD, activebackground=CARD, cursor='hand2')
-        self.words.pack(fill='x', pady=(0, 12))
         self.text(r, 10, GOLD, value=SETUP)
         self.text(r, 10, DIM, value='ลีก')
         self.box = ttk.Combobox(r, state='disabled', font=('Segoe UI', 10), width=38)
@@ -143,10 +140,6 @@ class App:
 
     def toggle(self):
         self.overlay.toggle()
-
-    def toggle_words(self):
-        self.overlay.words = not self.overlay.words
-        prices.settings(words=self.overlay.words)
 
     def click_version(self):
         if self.version == 'failed' or self.version == 'new' and not update.FROZEN:
@@ -257,11 +250,10 @@ class App:
             head, sub, colour = 'โหลดราคาไม่ได้', 'เช็กอินเทอร์เน็ต โปรแกรมจะลองใหม่เองใน 1 นาที', RED
         put(self.head, text=head, fg=colour)
         put(self.dot, fg=GREEN if o.on else RED)
-        self.tray.change(ON if o.on else OFF, f'{NAME} · ' + ('เปิดใช้งาน' if o.on else 'ปิดอยู่') + ' (F1)')
+        self.tray.change(ON if o.on else OFF, f'{NAME} · ' + ('เปิดใช้งาน กด F1 ในเกมเพื่ออ่านราคา' if o.on else 'ปิดอยู่'))
         put(self.sub, text=sub.format(o.count))
-        put(self.switch, text='เปิดอยู่ · กดเพื่อปิด (F1)' if o.on else 'ปิดอยู่ · กดเพื่อเปิด (F1)',
+        put(self.switch, text='เปิดใช้งานอยู่ · กดเพื่อปิด' if o.on else 'ปิดอยู่ · กดเพื่อเปิด',
             bg=GREEN if o.on else RED, activebackground=GREEN if o.on else RED, fg=BG)
-        put(self.words, text='อ่านชื่อไอเทมบนจอ: ' + ('เปิดอยู่' if o.words else 'ปิดอยู่'), fg=GREEN if o.words else DIM, activeforeground=GREEN if o.words else DIM)
         if rd:
             at = time.strftime('%d/%m %H:%M', time.localtime(prices.price_file(self.league).stat().st_mtime))
             old = self.failed and not self.busy

@@ -2,10 +2,12 @@
 
 วางป้ายราคาตลาดบนไอเทมในเกม · ไม่มีการล็อกอิน เป็นแค่ overlay
 
-โปรแกรมหาราคาได้ 4 แบบ:
+กด `F1` ในเกม 1 ครั้ง โปรแกรมดูภาพหน้าจอ 1 ภาพ แล้วแสดงราคาไอเทมที่เจอ 10 วินาที
 
-- **หน้าต่าง Favours ของ Ritual**: จำรูปไอเทมแล้ววางป้ายบนรูป
-- **ชื่อไอเทมบนจอ**: อ่านตัวหนังสือเอง เช่น `3x Artificer's Orb` ในหน้า Runeshape Combinations แล้ววางราคารวมไว้ข้างชื่อ (เกมต้องเป็นภาษาอังกฤษ)
+หาราคาได้ 4 แบบ:
+
+- **หน้าต่าง Favours ของ Ritual**: กด `F1` ราคาขึ้นบนรูปไอเทม
+- **ชื่อไอเทมบนจอ**: กด `F1` โปรแกรมอ่านตัวหนังสือ เช่น `3x Artificer's Orb` ในหน้า Runeshape Combinations แล้ววางราคารวมไว้ข้างชื่อ (เกมต้องเป็นภาษาอังกฤษ)
 - **Ctrl+C**: ชี้ไอเทมในเกมแล้วกด Ctrl+C ราคาจะขึ้นข้างเมาส์
 - **ช่องค้นหา** ในหน้าต่างโปรแกรม: พิมพ์ชื่อภาษาอังกฤษบางส่วน
 
@@ -19,11 +21,9 @@
 
 1. เปิด `PriceOverlay.exe` ครั้งแรกจะโหลดรูปไอเทมราว 1,100 รูป รอราว 1 นาที โปรแกรมจะอยู่ที่ไอคอนมุมขวาล่างของจอ
 2. ตั้งค่าจอในเกมเป็น **วินโดว์แบบเต็มจอ** (Windowed Fullscreen) แทน Fullscreen ไม่อย่างนั้นป้ายราคาอาจไม่ขึ้น
-3. เปิดหน้าต่าง Favours หรือหน้าที่มีชื่อไอเทม ป้ายราคาจะขึ้นเองใน 1-3 วินาที
+3. เปิดหน้าต่าง Favours หรือหน้าที่มีชื่อไอเทม แล้วกด `F1` ราคาจะขึ้นใน 1-2 วินาที เปลี่ยนหน้าหรือเลื่อนรายการแล้วให้กดใหม่
 
-กด `F1` เพื่อเปิด/ปิดป้าย โปรแกรมทำงานเบื้องหลังเป็นไอคอนเล็กที่มุมขวาล่างของจอ (อาจอยู่หลังลูกศร ^) จุดเขียว = เปิดใช้งาน จุดแดง = ปิดอยู่ คลิกเพื่อเปิดหน้าต่าง คลิกขวาแล้วเลือก "ออกจากโปรแกรม" เพื่อเลิกใช้
-
-ถ้าเกมกระตุก ให้ปิด "อ่านชื่อไอเทมบนจอ" ในหน้าต่างโปรแกรม
+เปิด/ปิดการใช้งานได้ในหน้าต่างโปรแกรมหรือคลิกขวาที่ไอคอน โปรแกรมทำงานเบื้องหลังเป็นไอคอนเล็กที่มุมขวาล่างของจอ (อาจอยู่หลังลูกศร ^) จุดเขียว = เปิดใช้งาน จุดแดง = ปิดอยู่ คลิกเพื่อเปิดหน้าต่าง คลิกขวาแล้วเลือก "ออกจากโปรแกรม" เพื่อเลิกใช้
 
 มีเวอร์ชันใหม่: ปุ่มล่างสุดจะเป็นสีทอง กดแล้วโปรแกรมดาวน์โหลดและเปิดใหม่เอง
 
@@ -32,15 +32,15 @@ Windows อาจขึ้น "Windows protected your PC" เพราะไฟ�
 ## ความปลอดภัย
 
 - **ไม่มีการล็อกอิน** ไม่ขอรหัสผ่าน ไม่ขอข้อมูลบัญชีเกมหรือ Steam
-- **เป็นแค่ overlay** ดูภาพหน้าต่างเกมตอนที่เกมอยู่หน้าสุด แล้ววางป้ายราคาทับ อ่านตัวหนังสือในเครื่องนี้เอง ภาพไม่ถูกบันทึกหรือส่งออกไปไหน
+- **เป็นแค่ overlay** ดูภาพหน้าต่างเกม 1 ภาพต่อการกด `F1` 1 ครั้ง ไม่อ่านเองเบื้องหลัง แล้ววางป้ายราคาทับ อ่านตัวหนังสือในเครื่องนี้เอง ภาพไม่ถูกบันทึกหรือส่งออกไปไหน
 - ไม่อ่านหน่วยความจำเกม ไม่แก้ไฟล์เกม ไม่แทรกโค้ดเข้าเกม
 - ไม่กดปุ่มหรือคลิกแทนผู้เล่น
-- อ่านข้อความที่คัดลอก (clipboard) เฉพาะเมื่อมีการคัดลอกตอนเกมอยู่หน้าสุด และใช้เฉพาะข้อความที่เป็นไอเทม
+- อ่านข้อความที่คัดลอก (clipboard) เฉพาะเมื่อกด Ctrl+C ตอนเกมอยู่หน้าสุด และใช้เฉพาะข้อความที่เป็นไอเทม
 - ไม่ต้องใช้สิทธิ์ Administrator
 - ต่ออินเทอร์เน็ตแค่ 3 ที่ ผ่าน HTTPS เพื่อดาวน์โหลดอย่างเดียว: `api.poe2scout.com` (ราคา), `web.poecdn.com` (รูปไอเทม) และ GitHub (เช็กเวอร์ชันใหม่)
 - ไม่อัปเดตตัวเองโดยไม่ถาม: ต้องกดปุ่มก่อน และตรวจ SHA256 ของไฟล์ก่อนติดตั้ง
 
-โปรแกรมนี้ทำโดยผู้เล่น ไม่เกี่ยวข้องกับ Grinding Gear Games และ GGG ไม่ได้ตรวจหรือรับรอง
+โปรแกรมนี้ทำโดยผู้เล่น ไม่เกี่ยวข้องกับ Grinding Gear Games และ GGG ไม่ได้ตรวจหรือรับรอง ผู้ใช้รับความเสี่ยงเอง ([กฎของ GGG](https://www.pathofexile.com/developer/docs): อ่านจอหรือ clipboard ได้ 1 ครั้งต่อการกดปุ่มเอง 1 ครั้ง)
 
 ## อ่านป้าย
 
@@ -61,7 +61,7 @@ Windows อาจขึ้น "Windows protected your PC" เพราะไฟ�
 
 **[Download PriceOverlay.exe](https://github.com/chanagundpt/poe2-price-overlay/releases/latest/download/PriceOverlay.exe)**: one file, no installation.
 
-Shows market prices over items in the game. It recognises icons in the Ritual Favours window, reads item names written on the screen (English game), and prices an item you copy with Ctrl+C. It runs behind a small icon next to the clock. **No login, no account data. It is only an overlay**: it looks at the pixels of the game window, and at item text you copy, and draws labels on top. It does not read game memory, change game files, or send clicks or keys. It only downloads from `api.poe2scout.com` (prices), `web.poecdn.com` (item icons) and GitHub (new versions, installed only when you click the button). Run the game in Windowed Fullscreen, not Fullscreen; `F1` turns the labels on and off.
+Shows market prices over items in the game. It recognises icons in the Ritual Favours window, reads item names written on the screen (English game), and prices an item you copy with Ctrl+C. It runs behind a small icon next to the clock. **No login, no account data. It is only an overlay**: it takes one picture of the game window for each press of `F1`, and at item text you copy, and draws labels on top. It does not read game memory, change game files, or send clicks or keys. It only downloads from `api.poe2scout.com` (prices), `web.poecdn.com` (item icons) and GitHub (new versions, installed only when you click the button). Run the game in Windowed Fullscreen, not Fullscreen. Labels stay for 10 seconds.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way. Item icons and game art belong to Grinding Gear Games.
 

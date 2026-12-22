@@ -1,6 +1,6 @@
 """Price labels over the Ritual Favours window and next to item names in Path of Exile 2. Run: python src/app.py
 
-Only looks at screen pixels, and at item text the player copies with Ctrl+C: no game memory, no game files, no clicks or keys sent to the game.
+Looks at one picture of the game for each press of the key, and at item text the player copies with Ctrl+C: no game memory, no game files, no clicks or keys sent to the game.
 """
 import ctypes
 import os
@@ -24,8 +24,8 @@ import ocr
 
 TITLE = 'Path of Exile 2'
 HOTKEY, HOTKEY_NAME = 0x70, 'F1'    # virtual key code
-TICK = 400                          # ms between looks at the screen
-SCAN = 1.0                          # s between two readings of all text on the screen, longer on a slow PC
+SHOW = 10                           # s that the labels stay after a press
+GREEN, RED = '#3dff7c', '#ff4a3d'
 TIP = 6                             # s that the price of a copied item stays
 KEY = '#010203'                     # this colour is see-through
 ANCHOR = (283, 137, 40)             # x, y, size at 1080: the round "i" button of the Favours window
@@ -135,6 +135,24 @@ class Reader:
         self.shown = sorted(out)
         return self.shown
 
+    def favours(self, img):
+        """Labels (x, y, anchor, size, text, colour) for a picture of the game when the Favours window is open."""
+        if self.h != img.shape[0]:
+            self.resize(img.shape[0])
+        x0, y0, x1, y1 = self.box()
+        if x1 > img.shape[1] or y1 > img.shape[0]:      # not a wide screen: the grid cannot be there
+            return []
+        s = self.cell
+        return [(self.gx + (c + w / 2) * s, self.gy + (r + 1) * s - 1, 's', s * .27, text, colour) for c, r, w, text, colour in self.read(img[y0:y1, x0:x1])]
+
+    def words(self, lines, shape):
+        """The same for item names found in text: the price left of the name, or right of it when there is no room."""
+        size, out = max(13, shape[0] / 1080 * 16), []
+        for (x0, y0, x1, y1), name, count in self.names.lines(lines):
+            room = x0 > size * 5
+            out.append((x0 - 8 if room else x1 + 8, (y0 + y1) / 2, 'e' if room else 'w', size, *self.price(name, count)))
+        return out
+
     def label(self, hit):
         name, _, gap, other = hit
         it = self.items[name]
@@ -163,7 +181,7 @@ def over(root):
     h = user32.GetAncestor(top.winfo_id(), 2)
     # layered, click-through, no taskbar button, never takes focus from the game
     user32.SetWindowLongPtrW(h, -20, user32.GetWindowLongPtrW(h, -20) | 0x80000 | 0x20 | 0x80 | 0x08000000)
-    # keep our labels out of the screen grab: a label over an icon hides it, so labels would blink on and off
+    # keep our labels out of the screen grab: a label over an icon hides it
     if not user32.SetWindowDisplayAffinity(wintypes.HWND(h), 0x11):
         raise OSError('needs Windows 10 version 2004 or later')
     return top, canvas
@@ -177,61 +195,118 @@ def game_font():
     return 'Alegreya' if ctypes.windll.gdi32.AddFontResourceExW(str(f), 0x10, None) else 'Segoe UI'     # FR_PRIVATE: only for this program
 
 
-def same(img, old):
-    """Is this text still here? A light behind it, such as the mouse over a row, does not matter."""
-    return img.shape == old.shape and cv2.matchTemplate(img, old, cv2.TM_CCOEFF_NORMED).max() > .8
-
-
 class Overlay:
-    """The see-through window over the game. `status` says what it is doing, for the control window."""
+    """The see-through windows over the game. `status` says what it is doing, for the control window.
+
+    The screen is read only when the player presses the key, one picture for each press: the rule of Grinding Gear Games for such programs.
+    """
 
     def __init__(self, root):
-        self.reader, self.on, self.shown, self.down, self.next = None, True, None, False, 0
-        self.status, self.count = 'nogame', 0
-        self.words, self.ritual = True, False       # read item names on the screen; the Favours window is open
-        self.read, self.wshown = None, []           # last reading: (reader, game rect, [(box, name, count, picture)])
+        self.reader, self.on, self.down = None, True, True
+        self.status, self.count, self.next = 'nogame', 0, 0
+        self.ocr, self.busy, self.done = None, False, None      # done: result of the reading thread, for loop()
+        self.shown, self.end = None, 0      # game rect that has labels, and when they go away
         self.font = game_font()
         self.root, self.canvas = over(root)
-        self.wroot, self.wcanvas = over(root)
         self.tip, self.paper = over(root)
-        self.tip_end, self.copied = 0, user32.GetClipboardSequenceNumber()
-        threading.Thread(target=self.scan, daemon=True).start()
+        self.tip_end, self.copied, self.copy_key = 0, user32.GetClipboardSequenceNumber(), -9
         self.loop()
 
     def toggle(self):
         self.on = not self.on
         self.next = 0
-        rect = game_rect()
-        if rect:
-            self.flash(rect)
+        if not self.on:
+            self.clear()
 
     def loop(self):
-        down = bool(user32.GetAsyncKeyState(HOTKEY) & 0x8000)
-        if down and not self.down:
-            self.toggle()
-        self.down = down
+        now = time.monotonic()
+        key = user32.GetAsyncKeyState(HOTKEY)
+        if key & 0x8001 and not self.down:      # held now, or a quick tap since the last look
+            self.press()
+        self.down = bool(key & 0x8000)
+        if user32.GetAsyncKeyState(0x43) & 0x8001 and user32.GetAsyncKeyState(0x11) & 0x8001:       # C and Ctrl
+            self.copy_key = now
         self.look_clipboard()
-        if time.monotonic() >= self.next:
-            try:
-                self.tick()
-            except Exception as e:    # screen grab fails while the PC is locked or switching display mode
-                print('screen grab failed:', e)
-                self.status = 'error'
-                self.draw(None, [])
-                self.draw_words(None, [])
-            self.next = time.monotonic() + TICK / 1000
-        self.root.after(40, self.loop)
-
-    def look_clipboard(self):
-        """Price of an item copied with Ctrl+C. The clipboard is read only when it changed while the game was in front."""
-        if self.tip_end and time.monotonic() > self.tip_end:
+        if self.done:
+            done, self.done, self.busy = self.done, None, False
+            self.show(*done)
+        if self.shown and (now > self.end or game_rect() != self.shown):
+            self.clear()
+        if self.tip_end and now > self.tip_end:
             self.tip_end = 0
             self.paper.delete('all')
             self.tip.geometry('1x1+0+0')
+        if now >= self.next:
+            self.next = now + .4
+            self.status = ('off' if not self.on else 'busy' if self.busy else 'show' if self.shown else 'ready' if game_rect()
+                           else 'back' if user32.FindWindowW(None, TITLE) else 'nogame')
+        self.root.after(40, self.loop)
+
+    def press(self):
+        """One picture of the game window, read in the background."""
+        rect = game_rect()
+        if not rect or self.busy:
+            return
+        if not self.on:
+            return self.flash(rect, 'ปิดอยู่', RED)
+        if not self.reader:
+            return self.flash(rect, 'กำลังโหลดราคา รอสักครู่', RED)
+        self.clear()
+        x, y, w, h = rect
+        try:
+            img = cv2.cvtColor(np.array(ImageGrab.grab((x, y, x + w, y + h), all_screens=True)), cv2.COLOR_RGB2BGR)
+        except OSError as e:
+            print('screen grab failed:', e)
+            return self.flash(rect, 'อ่านหน้าจอไม่ได้', RED)
+        self.busy = True
+        self.flash(rect, 'กำลังอ่านราคา', GREEN, 10)
+        threading.Thread(target=self.work, args=(self.reader, rect, img), daemon=True).start()
+
+    def work(self, reader, rect, img):
+        """tkinter is not thread-safe, so the result waits in self.done."""
+        try:
+            labels = reader.favours(img)
+            if not labels:
+                self.ocr = self.ocr or ocr.Ocr()
+                labels = reader.words(self.ocr.read(img), img.shape)
+            self.done = rect, labels
+        except Exception as e:
+            print('reading failed:', e)
+            self.done = rect, None
+
+    def show(self, rect, labels):
+        self.count = len(labels or ())
+        if game_rect() != rect or not self.on:
+            self.tip_end = .1       # the player went away: drop the message too
+        elif not labels:
+            self.flash(rect, 'อ่านไม่สำเร็จ กดใหม่อีกครั้ง' if labels is None else 'ไม่พบไอเทมที่มีราคา', RED)
+        else:
+            self.flash(rect, f'พบ {len(labels)} ราคา', GREEN)
+            self.draw(rect, labels)
+            self.shown, self.end = rect, time.monotonic() + SHOW
+
+    def clear(self):
+        self.shown = None
+        self.canvas.delete('all')
+        self.root.geometry('1x1+0+0')
+
+    def draw(self, rect, labels):
+        c = self.canvas
+        for x, y, anchor, size, text, colour in labels:
+            t = c.create_text(x, y, text=text, fill=colour, anchor=anchor, font=(self.font, -round(size), 'bold'))
+            x1, y1, x2, y2 = c.bbox(t)
+            c.tag_lower(c.create_rectangle(x1 - 3, y1, x2 + 3, y2, fill='#101014', outline=colour), t)
+        x1, y1, x2, y2 = c.bbox('all')      # only as big as needed
+        c.move('all', -x1, -y1)
+        self.root.geometry(f'{x2 - x1}x{y2 - y1}+{rect[0] + x1}+{rect[1] + y1}')
+        self.root.lift()
+
+    def look_clipboard(self):
+        """Price of an item copied with Ctrl+C in the game. Read once for each time the player presses it."""
         now = user32.GetClipboardSequenceNumber()
         if now == self.copied:
             return
-        rect = game_rect() if self.on and self.reader else None
+        rect = game_rect() if self.on and self.reader and time.monotonic() - self.copy_key < 1 else None
         if rect and user32.IsClipboardFormatAvailable(13):      # CF_UNICODETEXT
             try:
                 item = lookup.read_item(self.reader.table, self.root.clipboard_get()[:5000])
@@ -241,59 +316,8 @@ class Overlay:
                 self.show_tip(rect, *item)
         self.copied = now
 
-    def scan(self):
-        """Background thread: reads all text in the game window and keeps the lines that are item names."""
-        reader = ocr.Ocr()
-        while True:
-            start = time.monotonic()
-            try:
-                rd, rect = self.reader, game_rect()
-                if rd and rect and self.on and self.words and not self.ritual:
-                    x, y, w, h = rect
-                    img = cv2.cvtColor(np.array(ImageGrab.grab((x, y, x + w, y + h), all_screens=True)), cv2.COLOR_RGB2BGR)
-                    hits = rd.names.lines(reader.read(img))
-                    self.read = rd, rect, [(b, n, c, cv2.cvtColor(img[b[1]:b[3], b[0]:b[2]], cv2.COLOR_BGR2GRAY)) for b, n, c in hits]
-                else:
-                    self.read = None
-            except Exception as e:      # the screen cannot be grabbed while the PC is locked
-                print('reading text failed:', e)
-                self.read = None
-            time.sleep(max(SCAN, 3 * (time.monotonic() - start)))
-
-    def look_words(self, rect):
-        """Labels for the names that are still where they were read: moving ones, such as loot while walking, get none."""
-        read = self.read
-        if not (self.words and read and read[0] is self.reader and read[1] == rect and read[2]):
-            return []
-        x0, y0 = (min(h[0][i] for h in read[2]) for i in (0, 1))
-        x1, y1 = (max(h[0][i] for h in read[2]) for i in (2, 3))
-        grab = ImageGrab.grab((rect[0] + x0, rect[1] + y0, rect[0] + x1, rect[1] + y1), all_screens=True)
-        now = cv2.cvtColor(np.array(grab), cv2.COLOR_RGB2GRAY)
-        return [(b, *self.reader.price(n, c)) for b, n, c, old in read[2] if same(now[b[1] - y0:b[3] - y0, b[0] - x0:b[2] - x0], old)]
-
-    def draw_words(self, rect, labels):
-        """Prices to the left of the names, or to the right when there is no room."""
-        if (rect, labels) == self.wshown:
-            return
-        self.wshown = rect, labels
-        c = self.wcanvas
-        c.delete('all')
-        if not labels:
-            return self.wroot.geometry('1x1+0+0')
-        size = max(13, round(rect[3] / 1080 * 16))
-        for (x0, y0, x1, y1), text, colour in labels:
-            room = x0 > size * 5
-            t = c.create_text(x0 - 6 if room else x1 + 6, (y0 + y1) / 2, text=text, fill=colour, anchor='e' if room else 'w', font=(self.font, -size, 'bold'))
-            a, b, d, e = c.bbox(t)
-            c.tag_lower(c.create_rectangle(a - 4, b, d + 4, e, fill='#101014', outline=colour), t)
-        a, b, d, e = c.bbox('all')      # only as big as needed
-        c.move('all', -a, -b)
-        self.wroot.geometry(f'{d - a}x{e - b}+{rect[0] + a}+{rect[1] + b}')
-        self.wroot.lift()
-
-    def flash(self, rect):
-        """A green or red dot at the top of the game for a moment: the game covers the icon next to the clock."""
-        text, colour = ('เปิดราคา', '#3dff7c') if self.on else ('ปิดราคา', '#ff4a3d')
+    def flash(self, rect, text, colour, seconds=1.5):
+        """A message with a green or red dot at the top of the game: the game covers the icon next to the clock."""
         size = max(14, round(rect[3] / 1080 * 17))
         self.paper.delete('all')
         t = self.paper.create_text(size * 2, 6, text=text, fill='#f0ece2', anchor='nw', font=('Segoe UI', -size, 'bold'))
@@ -303,7 +327,7 @@ class Overlay:
         self.paper.create_oval(size - r, h / 2 - r, size + r, h / 2 + r, fill=colour, outline='')
         self.tip.geometry(f'{w}x{h}+{rect[0] + (rect[2] - w) // 2}+{rect[1] + round(rect[3] * .04)}')
         self.tip.lift()
-        self.tip_end = time.monotonic() + 1.5
+        self.tip_end = time.monotonic() + seconds
 
     def show_tip(self, rect, title, name, count):
         rd = self.reader
@@ -326,38 +350,3 @@ class Overlay:
         self.tip.geometry(f'{w}x{h}+{x}+{y}')
         self.tip.lift()
         self.tip_end = time.monotonic() + TIP
-
-    def tick(self):
-        rect = game_rect() if self.on and self.reader else None
-        if not rect:
-            self.ritual = False
-            self.draw_words(None, [])
-            self.status = 'off' if not self.on else 'back' if user32.FindWindowW(None, TITLE) else 'nogame'
-            return self.draw(None, [])
-        x, y, w, h = rect
-        if self.reader.h != h:
-            self.reader.resize(h)
-        b = self.reader.box()
-        grab = ImageGrab.grab((x + b[0], y + b[1], x + b[2], y + b[3]), all_screens=True)
-        labels = self.reader.read(cv2.cvtColor(np.array(grab), cv2.COLOR_RGB2BGR))
-        self.ritual = bool(labels)
-        words = [] if labels else self.look_words(rect)
-        self.count = len(labels) + len(words)
-        self.status = 'show' if self.count else 'wait'
-        self.draw((x, y), labels)
-        self.draw_words(rect, words)
-
-    def draw(self, origin, labels):
-        if (origin, labels) == self.shown:
-            return
-        self.shown = origin, labels
-        self.canvas.delete('all')
-        if not labels:
-            return self.root.geometry('1x1+0+0')
-        rd = self.reader
-        s = rd.cell
-        self.root.geometry(f'{round(s * M.COLS)}x{round(s * M.ROWS)}+{round(origin[0] + rd.gx)}+{round(origin[1] + rd.gy)}')
-        for c, r, w, text, colour in labels:
-            t = self.canvas.create_text((c + w / 2) * s, (r + 1) * s - 1, text=text, fill=colour, anchor='s', font=(self.font, -round(s * .27), 'bold'))
-            x1, y1, x2, y2 = self.canvas.bbox(t)
-            self.canvas.tag_lower(self.canvas.create_rectangle(x1 - 2, y1 + 1, x2 + 2, y2, fill='#101014', outline=colour), t)

@@ -176,8 +176,11 @@ def check_words():
     assert names.line('Uncut Skill Gem (Level 17)') is None and names.line('Sovereign Flux') is None and names.line('Stash') is None
     unique = [((10, 10, 90, 30), 'LEER CAST'), ((5, 32, 99, 52), 'FESTERING MASK')]
     assert names.lines(unique) == [((10, 10, 90, 30), 'Leer Cast Festering Mask', 1)] and names.lines(unique[:1]) == []
-    crop = cv2.imread(f'{HERE}/samples/runeshape.png', 0)[262:296, 340:480]
-    assert overlay.same(cv2.convertScaleAbs(crop, alpha=.8, beta=40), crop) and not overlay.same(np.roll(crop, 12, 0), crop)
+    rd = overlay.Reader({n: {'chaos': c + 1} for c, n in enumerate(('Divine Orb', 'Exalted Orb', *table))})
+    screen = np.zeros((1080, 1920, 3), np.uint8)
+    screen[200:200 + img.shape[0], 900:900 + img.shape[1]] = img
+    labels = rd.words(reader.read(screen), screen.shape)
+    assert len(labels) >= 5 and all(900 < x < 1400 and 200 < y < 700 and a == 'e' for x, y, a, *_ in labels), labels
     print('names on the screen ok')
 
 
