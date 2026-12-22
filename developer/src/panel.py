@@ -143,9 +143,9 @@ class Panel:
         self.text(38, 246, 13, DIM, tab=0, value='ลีก')
         self.league = self.text(50, 282, 14, TEXT, tab=0)
         self.text(388, 281, 13, GOLD, tab=0, anchor='center', value='▾')
-        self.text(50, 332, 12, DIM, tab=0, value='1 Divine Orb')
+        self.text(50, 332, 13, DIM, tab=0, value='1 Divine Orb')
         self.divine = self.text(50, 354, 24, GOLD, tab=0, font=number_font)
-        self.time = self.text(50, 377, 11, DIM, tab=0)
+        self.time = self.text(50, 377, 12, DIM, tab=0)
         self.text(38, 409, 13, DIM, tab=0, value='ค้นหาราคา (พิมพ์ชื่อภาษาอังกฤษบางส่วน)')
         self.rows = [(self.text(50, 486 + i * 24, 14, TEXT, tab=0), self.text(390, 486 + i * 24, 16, GOLD, tab=0, anchor='e', font=number_font)) for i in range(ROWS)]
         self.menu = tk.Menu(root, tearoff=False, bg=colour((32, 26, 30)), fg=colour(TEXT), activebackground=colour(GOLD), activeforeground=colour(INK), bd=0, font=(FONT, -self.px(14)))
@@ -172,12 +172,12 @@ class Panel:
             self.text(74, 412 + i * 26, 13, TEXT, tab=1, value=words)
 
         self.buttons = {}
-        for name, box, size, tab, call in (('refresh', REFRESH, 12, 0, on_refresh), ('version', VERSION, 13, None, on_version)):
+        for name, box, size, tab, call in (('refresh', REFRESH, 13, 0, on_refresh), ('version', VERSION, 13, None, on_version)):
             x, y, bw, bh = box
             self.picture(name, x, y, Image.new('RGBA', (1, 1)))
             self.buttons[name] = {'box': box, 'tab': tab, 'kind': None, 'on': True, 'label': self.text(x + bw / 2, y + bh / 2, size, TEXT, tab=tab, anchor='center')}
             self.touch(box, lambda n=name, call=call: self.press(n, call), tab=tab, hover=True, r=20)
-        self.text(W / 2, 622, 11, DIM, anchor='center', value='ราคาจาก poe2scout.com · ไม่เกี่ยวข้องกับ Grinding Gear Games')
+        self.text(W / 2, 622, 12, DIM, anchor='center', value='ราคาจาก poe2scout.com · ไม่เกี่ยวข้องกับ Grinding Gear Games')
         for event in ('<Motion>', '<Leave>'):
             c.bind(event, self.follow)
             c.bind(event, self.hover, add=True)

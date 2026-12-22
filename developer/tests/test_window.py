@@ -9,10 +9,13 @@ HERE = pathlib.Path(__file__).parent
 sys.path.insert(0, str(HERE.parent / 'src'))
 import app
 import overlay
+import panel
 import tray
 from PIL import Image, ImageGrab
 
 app.ctypes.windll.shcore.SetProcessDpiAwareness(2)
+assert isinstance(panel.still(), bool)
+panel.still = lambda: False      # the build machine has animations turned off in Windows
 root = tk.Tk()
 errors = []
 root.report_callback_exception = lambda *e: (errors.append(e), sys.__excepthook__(*e))
@@ -83,6 +86,24 @@ click(tab[0])
 until('first tab', lambda: a.panel.tab == 0 and not a.panel.moves, 8)
 print('drawing one frame: average %.1f ms, longest %.1f ms' % (sum(work) / len(work) * 1000, max(work) * 1000))
 assert sum(work) / len(work) < .016, 'motion is not smooth'
+a.panel.tick = tick
+frames, begin = [], time.monotonic()      # a film of the motion, saved as a moving PNG
+plan = [(0, a.hide), (.1, a.open), (3, lambda: a.panel.go(1)), (5, a.toggle), (7, a.toggle), (9, lambda: a.panel.go(0)), (11, None)]
+while plan:
+    now = time.monotonic() - begin
+    if now >= plan[0][0]:
+        call = plan.pop(0)[1]
+        if call:
+            call()
+    root.update()
+    if root.state() == 'normal' and now - (frames[-1][0] if frames else 0) > .035:
+        x, y = root.winfo_rootx(), root.winfo_rooty()
+        frames.append((now, ImageGrab.grab((x, y, x + root.winfo_width(), y + root.winfo_height()), include_layered_windows=True)))
+    time.sleep(.002)
+print('film:', len(frames), 'pictures')
+times = [t for t, _ in frames] + [now]
+frames[0][1].save(HERE.parent / 'window-motion.png', save_all=True, append_images=[f for _, f in frames[1:]],
+                  duration=[round((b - a_) * 1000) for a_, b in zip(times, times[1:])])
 overlay.user32.SetCursorPos(1, 1)
 
 real = overlay.game_rect
