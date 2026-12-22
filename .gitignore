@@ -10,3 +10,4 @@ cache/
 # full screenshots can show names of other people
 capture-*.png
 developer/tests/samples/defer1080.png
+tray-*.png
