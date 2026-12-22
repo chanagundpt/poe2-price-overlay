@@ -10,8 +10,8 @@ import time
 
 import prices
 
-VERSION = '1.0.0'       # the release tag must be the same with a v in front
-REPO = 'drydream/priceoverlay'
+VERSION = '1.1.0'       # the release tag must be the same with a v in front
+REPO = 'chanagundpt/poe2-price-overlay'
 PAGE = f'https://github.com/{REPO}/releases/latest'
 ASSET = 'PriceOverlay.exe'
 MAX_EXE = 200_000_000

@@ -9,6 +9,7 @@ import sys
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
@@ -112,7 +113,7 @@ def fetch_icon(url):
     if not f.exists():
         try:
             data = get(url)
-        except OSError:     # one missing icon only loses that item
+        except (OSError, HTTPException, ValueError):      # one bad icon only loses that item
             return
         if data.startswith(b'\x89PNG'):
             save(f, data)

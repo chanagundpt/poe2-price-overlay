@@ -10,6 +10,7 @@ import pathlib
 import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
+from http.client import IncompleteRead
 
 import cv2
 import numpy as np
@@ -122,6 +123,16 @@ def check_download():
         raise AssertionError('redirect')
     except ValueError:
         pass
+    real, bad = prices.get, 'https://web.poecdn.com/no-such-icon.png'
+    for error in (OSError(), ValueError(), IncompleteRead(b'')):    # one bad icon must not stop the others
+        def fail(url, limit=0):
+            raise error
+        prices.get = fail
+        try:
+            prices.fetch_icon(bad)
+        finally:
+            prices.get = real
+        assert not prices.icon_file(bad).exists()
     src = next((prices.DIR / 'icons').glob('*.png'))
     with tempfile.TemporaryDirectory() as d:
         f = pathlib.Path(d, 'ทดสอบ.png')

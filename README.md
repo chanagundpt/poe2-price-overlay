@@ -4,7 +4,7 @@
 
 ตอนนี้รองรับ: หน้าต่าง Favours ของ **Ritual**
 
-## [⬇ ดาวน์โหลด PriceOverlay.exe](https://github.com/drydream/priceoverlay/releases/latest/download/PriceOverlay.exe)
+## [⬇ ดาวน์โหลด PriceOverlay.exe](https://github.com/chanagundpt/poe2-price-overlay/releases/latest/download/PriceOverlay.exe)
 
 โหลดไฟล์เดียว ดับเบิลคลิก ใช้ได้เลย ไม่ต้องติดตั้ง
 
@@ -13,7 +13,7 @@
 ## วิธีใช้
 
 1. เปิด `PriceOverlay.exe` ครั้งแรกจะโหลดรูปไอเทมราว 1,100 รูป รอจนขึ้นว่า "พร้อม"
-2. ตั้งเกมเป็น **Windowed Fullscreen**
+2. ตั้งค่าจอในเกมเป็น **วินโดว์แบบเต็มจอ** (Windowed Fullscreen) แทน Fullscreen ไม่อย่างนั้นป้ายราคาอาจไม่ขึ้น
 3. เปิดหน้าต่าง Favours ในเกม ป้ายราคาจะขึ้นเอง
 
 กด `F6` เพื่อเปิด/ปิดป้าย ปิดหน้าต่างโปรแกรมคือเลิกใช้
@@ -51,11 +51,15 @@ Windows อาจขึ้น "Windows protected your PC" เพราะไฟ�
 
 ## English
 
-**[Download PriceOverlay.exe](https://github.com/drydream/priceoverlay/releases/latest/download/PriceOverlay.exe)**: one file, no installation.
+**[Download PriceOverlay.exe](https://github.com/chanagundpt/poe2-price-overlay/releases/latest/download/PriceOverlay.exe)**: one file, no installation.
 
-Shows market prices over items in the game. Supported now: the Ritual Favours window. **No login, no account data. It is only an overlay**: it looks at screen pixels and draws labels on top. It does not read game memory, change game files, or send clicks or keys. It only downloads from `api.poe2scout.com` (prices), `web.poecdn.com` (item icons) and GitHub (new versions, installed only when you click the button). Run the game in Windowed Fullscreen; `F6` turns the labels on and off.
+Shows market prices over items in the game. Supported now: the Ritual Favours window. **No login, no account data. It is only an overlay**: it looks at screen pixels and draws labels on top. It does not read game memory, change game files, or send clicks or keys. It only downloads from `api.poe2scout.com` (prices), `web.poecdn.com` (item icons) and GitHub (new versions, installed only when you click the button). Run the game in Windowed Fullscreen, not Fullscreen; `F6` turns the labels on and off.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way. Item icons and game art belong to Grinding Gear Games.
+
+## ที่มา / credits
+
+พัฒนาต่อจาก [PriceOverlay](https://github.com/drydream/priceoverlay) ของ drydream (MIT) / based on PriceOverlay by drydream.
 
 ## License
 

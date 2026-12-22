@@ -25,8 +25,9 @@ SAFE = ('✓ ไม่มีการล็อกอิน ไม่ขอรห
         '✓ เป็นแค่ overlay: ดูภาพหน้าจอแล้ววางป้ายราคาทับ\n'
         '✓ ไม่อ่านหน่วยความจำเกม ไม่แก้ไฟล์เกม\n'
         '✓ ไม่กดปุ่มหรือคลิกแทนผู้เล่น')
+SETUP = 'ตั้งค่าจอในเกมเป็น "วินโดว์แบบเต็มจอ" (Windowed Fullscreen) ไม่ใช่ Fullscreen'
 STATUS = {'off': ('ปิดอยู่', 'กดปุ่มด้านล่างหรือ F6 เพื่อเปิด', DIM),
-          'nogame': ('พร้อม รอเปิดเกม', 'เปิด Path of Exile 2 แบบ Windowed Fullscreen', GOLD),
+          'nogame': ('พร้อม รอเปิดเกม', 'เปิด Path of Exile 2 แบบวินโดว์แบบเต็มจอ', GOLD),
           'back': ('พร้อม เจอเกมแล้ว', 'กลับไปที่เกม แล้วเปิดหน้าต่าง Favours', GREEN),
           'wait': ('พร้อม', 'เปิดหน้าต่าง Favours ในเกม', GREEN),
           'show': ('กำลังแสดงราคา', '{} ชิ้น', GREEN),
@@ -75,6 +76,7 @@ class App:
         self.switch = tk.Button(r, command=self.toggle, font=('Segoe UI', 12, 'bold'), relief='flat', bd=0, pady=9, cursor='hand2')
         self.switch.pack(fill='x', pady=(12, 14))
 
+        self.text(r, 10, GOLD, value=SETUP)
         self.text(r, 10, DIM, value='ลีก')
         self.box = ttk.Combobox(r, state='disabled', font=('Segoe UI', 10), width=38)
         self.box.pack(fill='x', pady=(2, 10))
