@@ -40,7 +40,7 @@ a.find.insert(0, 'divine')
 until('search', lambda: a.panel.now['results'][:1] == [('Divine Orb', '1.0d')], 5)
 root.geometry('+40+40')
 until('version checked', lambda: a.version not in ('', 'check'), 30)
-until('drawn', lambda t=time.monotonic(): time.monotonic() - t > 1, 5)
+until('opening motion ends', lambda: not a.panel.moves, 8)
 
 
 def window(name):

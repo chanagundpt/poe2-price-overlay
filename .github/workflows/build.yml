@@ -7,6 +7,34 @@ on:
 permissions:
   contents: read
 jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: developer
+    env:
+      PYTHONUTF8: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r src/requirements.txt
+      - name: Prices and pictures
+        run: python src/prices.py
+      - name: Test the window, tray icon and labels
+        timeout-minutes: 5
+        run: python tests/test_window.py
+      - name: Test finding items
+        if: success() || failure()
+        run: python tests/test_match.py
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: window
+          path: developer/*.png
   build:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -25,11 +53,6 @@ jobs:
         if: github.ref_type == 'tag'
         run: grep -q "^VERSION = '${GITHUB_REF_NAME#v}'" src/update.py
       - run: python -m pip install -r src/requirements.txt pyinstaller==6.22.3
-      - name: Test
-        run: python src/prices.py && python tests/test_match.py
-      - name: Test the window, tray icon and labels
-        timeout-minutes: 5
-        run: python tests/test_window.py
       - name: Build
         run: python -m PyInstaller --noconfirm --clean --distpath .. src/PriceOverlay.spec && sha256sum ../PriceOverlay.exe
       - name: The program must start and stay open
@@ -55,7 +78,7 @@ jobs:
           path: PriceOverlay.exe
   release:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [test, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
