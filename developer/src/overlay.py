@@ -210,6 +210,7 @@ class Overlay:
     def __init__(self, root):
         self.reader, self.on, self.down = None, True, True
         self.status, self.count, self.next = 'nogame', 0, 0
+        self.lines = 0      # how many texts the last reading saw
         self.ocr, self.busy, self.done = None, False, None      # done: result of the reading thread, for loop()
         self.shown, self.end = None, 0      # game rect that has labels, and when they go away
         self.font = game_font()
@@ -274,7 +275,9 @@ class Overlay:
             labels = reader.favours(img)
             if not labels:
                 self.ocr = self.ocr or ocr.Ocr()
-                labels = reader.words(self.ocr.read(img), img.shape)
+                lines = self.ocr.read(img)
+                labels = reader.words(lines, img.shape)
+                self.lines = len(lines)
             self.done = rect, labels
         except Exception as e:
             print('reading failed:', e)
@@ -285,7 +288,8 @@ class Overlay:
         if game_rect() != rect or not self.on:
             self.tip_end = .1       # the player went away: drop the message too
         elif not labels:
-            self.flash(rect, 'อ่านไม่สำเร็จ กดใหม่อีกครั้ง' if labels is None else 'ไม่พบไอเทมที่มีราคา', RED)
+            self.flash(rect, 'อ่านไม่สำเร็จ กดใหม่อีกครั้ง' if labels is None else
+                       f'อ่านได้ {self.lines} ข้อความ แต่ไม่มีชื่อไอเทมที่มีราคา · ชี้ไอเทมแล้วกด Ctrl+C แทนได้', RED, 6)
         else:
             self.flash(rect, f'พบ {len(labels)} ราคา', GREEN)
             self.draw(rect, labels)

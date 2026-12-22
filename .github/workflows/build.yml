@@ -55,14 +55,9 @@ jobs:
       - run: python -m pip install -r src/requirements.txt pyinstaller==6.22.3
       - name: Build
         run: python -m PyInstaller --noconfirm --clean --distpath .. src/PriceOverlay.spec && sha256sum ../PriceOverlay.exe
-      - name: The program must start and stay open
-        shell: pwsh
-        run: |
-          $p = Start-Process ..\PriceOverlay.exe -PassThru
-          Start-Sleep 60
-          python -c "from PIL import ImageGrab; ImageGrab.grab().save('screen.png')"
-          if ($p.HasExited) { throw "closed with code $($p.ExitCode)" }
-          Stop-Process -Name PriceOverlay
+      - name: The built program must show prices after F1
+        timeout-minutes: 4
+        run: python tests/test_exe.py
       - name: Pictures of the icon next to the clock
         continue-on-error: true
         timeout-minutes: 3
